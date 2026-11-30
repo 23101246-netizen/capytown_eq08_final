@@ -28,7 +28,7 @@ Configuración prevista del Grupo 8 (por confirmar con el curso):
 
 ROS 2 solo dentro de cada máquina; entre máquinas, únicamente MQTT. El carrito nunca depende de la red para moverse: si pierde el broker durante 1.5 s, se detiene.
 
-## El reto en breve
+## Resumen
 
 Un ROSCar recorre un cuadrado de 2 m por lado y se detiene en cuatro estaciones con brazos Yahboom JetCobot (del curso) para cargar, intercambiar y descargar piezas. Usa ROS 2 dentro de cada máquina, MQTT entre máquinas y AprilTags para estimar su pose. Compiten 10 equipos (uno por tanda): **gana el que tiene menos intervenciones humanas** entre los que completan al menos 3 vueltas válidas.
 

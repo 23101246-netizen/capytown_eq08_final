@@ -30,7 +30,7 @@ ROS 2 solo dentro de cada máquina; entre máquinas, únicamente MQTT. El carrit
 
 ## Resumen
 
-Un ROSCar recorre un cuadrado de 2 m por lado y se detiene en cuatro estaciones con brazos Yahboom JetCobot (del curso) para cargar, intercambiar y descargar piezas. Usa ROS 2 dentro de cada máquina, MQTT entre máquinas y AprilTags para estimar su pose. Compiten 10 equipos (uno por tanda): **gana el que tiene menos intervenciones humanas** entre los que completan al menos 3 vueltas válidas.
+Un ROSCar recorre un cuadrado de 2 m por lado y se detiene en cuatro estaciones con brazos JetCobot para cargar, intercambiar y descargar piezas. Usa ROS 2 dentro de cada máquina, MQTT entre máquinas y AprilTags para estimar su pose. Compiten 10 equipos (uno por tanda): **gana el que tiene menos intervenciones humanas** entre los que completan al menos 3 vueltas válidas.
 
 - Cuatro vueltas consecutivas en 12 minutos como máximo.
 - Pit de 10 s como máximo, desde que el carrito frena hasta que arranca.

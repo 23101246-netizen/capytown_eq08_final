@@ -14,7 +14,7 @@
 
 ## Datos
 
-Configuración prevista del Grupo 8 (por confirmar con el curso):
+Configuración prevista del Grupo 6 (Roscar 4):
 
 | | |
 |---|---|

@@ -129,10 +129,6 @@ Se reutilizan componentes, pero **no** se copian proyectos completos; todo valor
 - [Gran Reto del JetCobot](https://github.com/Harold855/El-Gran-Reto-de-JetCobot---Grupo-8/tree/main)
 - Reto 1 · API del JetCobot: sin repositorio (se entregó como `.zip`).
 
-## Por declarar en el README final
-
-Integrantes y rol de cada uno (tabla de arriba) · sensores utilizados · si se usó odometría visual · altura real de la cuna (9–12 cm) · ROSCar asignado y calibración vigente · estructura de carpetas de la plantilla del curso (aún no publicada).
-
 ## Referencias
 
 - [Yahboom JetCobot](https://www.yahboom.net/study/JetCobot) · [Yahboom MicroROS Pi5](https://www.yahboom.net/study/MicroROS-Pi5)

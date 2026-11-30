@@ -67,9 +67,9 @@ En cada parada, dentro de los 10 s y en este orden:
 |---|---|
 | `control_odometria`, `camara_apriltag`, `maquina_pit`, y la estrategia de cambio de la estación | Race Control, `puente_mqtt`, `vigilante_red`, `tablero_web` (base), `grabador`, `supervisor_estacion`, `BrazoJetCobot` y el despliegue |
 
-## Rúbrica (20 puntos)
+## Rúbrica 
 
-| Componente | Criterio | Pts |
+| Componente | Criterio | Puntos |
 |---|---|---:|
 | Tanda | 4 vueltas válidas → 4; 3 → 3; 2 → 1; menos de 2 → 0 | 4 |
 | Pit | Medición, acople, reset y recalibración; error posterior menor que el anterior en ≥ 70 % de las paradas y escalas convergentes | 3 |
@@ -80,7 +80,7 @@ En cada parada, dentro de los 10 s y en este orden:
 | Informe | Dos páginas | 1 |
 | Defensa | Explicar un video de vuelta sorteado | 1 |
 
-Bono: +1 por odometría visual documentada (sin pasar de 20). Rige la rúbrica del HTML hasta que el docente confirme cambios.
+Bono: +1 por odometría visual documentada. 
 
 ## Estado del desarrollo
 

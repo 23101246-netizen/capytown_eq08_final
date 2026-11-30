@@ -2,9 +2,6 @@
 
 **Proyecto final de Robótica – CapyTown**
 
-> **Estado (27-nov-2026):** hay lógica en Python y 930 pruebas automáticas sin robot. **Nada se ha ejecutado todavía contra el ROSCar, un JetCobot, una cámara real, ROS 2 ni un broker real.** Detalle en [`docs/desarrollo_realizado.md`](docs/desarrollo_realizado.md); el plan para el primer día con el robot, en [`docs/guion_laboratorio.md`](docs/guion_laboratorio.md).
-> **Precedencia de fuentes:** (1) lo que el docente indique por escrito; (2) su repositorio [`codeplai/GranPrix`](https://github.com/codeplai/GranPrix); (3) el HTML oficial.
-
 ## Equipo
 
 | Número | Integrante | Parte realizada | Rol asignado |
@@ -70,9 +67,9 @@ En cada parada, dentro de los 10 s y en este orden:
 |---|---|
 | `control_odometria`, `camara_apriltag`, `maquina_pit`, y la estrategia de cambio de la estación | Race Control, `puente_mqtt`, `vigilante_red`, `tablero_web` (base), `grabador`, `supervisor_estacion`, `BrazoJetCobot` y el despliegue |
 
-## Rúbrica (20 puntos)
+## Rúbrica 
 
-| Componente | Criterio | Pts |
+| Componente | Criterio | Puntos |
 |---|---|---:|
 | Tanda | 4 vueltas válidas → 4; 3 → 3; 2 → 1; menos de 2 → 0 | 4 |
 | Pit | Medición, acople, reset y recalibración; error posterior menor que el anterior en ≥ 70 % de las paradas y escalas convergentes | 3 |
@@ -83,7 +80,7 @@ En cada parada, dentro de los 10 s y en este orden:
 | Informe | Dos páginas | 1 |
 | Defensa | Explicar un video de vuelta sorteado | 1 |
 
-Bono: +1 por odometría visual documentada (sin pasar de 20). Rige la rúbrica del HTML hasta que el docente confirme cambios.
+Bono: +1 por odometría visual documentada
 
 ## Estado del desarrollo
 
@@ -100,15 +97,6 @@ Bono: +1 por odometría visual documentada (sin pasar de 20). Rige la rúbrica d
 | Máquina de la misión (`maquina_pit.py`, `mision.py`) y su nodo ROS 2 (`adaptador_ros.py`) | Hechas; simuladas de punta a punta (4 vueltas); el nodo **probado solo contra un sustituto de `rclpy`** |
 | Eventos, cronómetro, métricas, verificador de evidencia, registro experimental y panel del tablero (`tablero/`) | Hechos y probados con datos simulados; el panel es un **prototipo de solo lectura** sin conectar al tablero del curso |
 | Pruebas con los robots reales | **Ninguna todavía** |
-
-## Cómo empezar
-
-```bash
-bash scripts/preparar_entorno.sh --vision   # entorno virtual y dependencias
-bash scripts/ejecutar_pruebas.sh            # 930 pruebas; "TODO OK" si pasan
-```
-
-Detalle del entorno en [`docs/entorno_desarrollo.md`](docs/entorno_desarrollo.md).
 
 ## Organización del repositorio
 
@@ -136,7 +124,7 @@ Este repositorio es provisional: no es un fork de `granprix-esan`, y las carpeta
 Se reutilizan componentes, pero **no** se copian proyectos completos; todo valor histórico debe volver a comprobarse en el robot del GranPrix.
 
 - [RC-0 · Calibración del ROSCar](https://github.com/Harold855/RC-0_MicroRos_Pi5/tree/main)
-- [RC-1 · Control PID](https://github.com/Harold855/microrospi5-sim_capytown_G8/tree/main) (`main` está desactualizada; lo final está en la rama [`claude/sleepy-knuth-kc6wex`](https://github.com/Harold855/microrospi5-sim_capytown_G8/tree/claude/sleepy-knuth-kc6wex)) y el [simulador base del curso](https://github.com/codeplai/microrospi5-sim/tree/main)
+- [RC-1 · Control PID](https://github.com/Harold855/microrospi5-sim_capytown_G8/tree/main) y el [simulador base](https://github.com/codeplai/microrospi5-sim/tree/main)
 - [Reto 2 · El Turno del Brazo](https://github.com/Harold855/Reto_2-El_Turno_del_Brazo/tree/main)
 - [Gran Reto del JetCobot](https://github.com/Harold855/El-Gran-Reto-de-JetCobot---Grupo-8/tree/main)
 - Reto 1 · API del JetCobot: sin repositorio (se entregó como `.zip`).

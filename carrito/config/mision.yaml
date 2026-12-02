@@ -32,7 +32,7 @@ tiempos:
 seguridad:
   requiere_autorizacion: true  # sin turno autorizado no hay movimiento (y falla cerrada si nunca llegó)
   requiere_enlace: true        # sin enlace con el broker no se mueve ni se solicita
-  enlace_max_s: 2.0            # [propio] el enlace se da por perdido si su último latido es más viejo (2 Hz esperado)
+  enlace_max_s: 1.5            # [reto] parar si se pierde el broker 1.5 s: el enlace se da por perdido si su último latido es más viejo (2 Hz esperado)
   estacion_offline_aborta: true
   solicitar_solo_si_esperando: true   # [doc. 02] el supervisor solo acepta con la estación en ESPERANDO: antes no se gasta un reintento
   # Motivos de un resultado ok=false que confirman que el brazo NO se movió: solo esos se reintentan. Cualquier otro (o ninguno, o si

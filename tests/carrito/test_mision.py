@@ -49,6 +49,20 @@ class TestConfig(unittest.TestCase):
         with self.assertRaises(ErrorYaml):
             cargar_texto(yaml_con({'tanda_max_s: 720.0': 'tanda_max_s: 900.0'}))
 
+    # Verifica: el enlace perdido no pasa de 1.5 s (regla del reto), ni en el yaml ni al construir la config
+    def test_enlace_max_no_pasa_de_1_5_s(self):
+        self.assertEqual(ConfigMision().seguridad.enlace_max_s, 1.5)
+        self.assertEqual(cargar_mision(str(SEMILLA)).seguridad.enlace_max_s, 1.5)
+        self.assertEqual(ConfigMision(seguridad=Seguridad(enlace_max_s=1.0)).seguridad.enlace_max_s, 1.0)
+        for valor in (1.6, 2.0, 30.0):
+            with self.assertRaises(ValueError, msg=valor):
+                ConfigMision(seguridad=Seguridad(enlace_max_s=valor))
+            with self.assertRaises(ErrorYaml, msg=valor):
+                cargar_texto(yaml_con({'enlace_max_s: 1.5': f'enlace_max_s: {valor}'}))
+        for valor in (0, -1.0):
+            with self.assertRaises(ErrorYaml, msg=valor):
+                cargar_texto(yaml_con({'enlace_max_s: 1.5': f'enlace_max_s: {valor}'}))
+
     # Verifica: la cadena de piezas debe cerrar
     def test_la_cadena_de_piezas_debe_cerrar(self):
         with self.assertRaisesRegex(ErrorYaml, 'no cierra'):
@@ -68,8 +82,8 @@ class TestConfig(unittest.TestCase):
 
     # Verifica: valores cargados
     def test_valores_cargados(self):
-        c = cargar_texto(yaml_con({'vueltas: 4': 'vueltas: 2', 'enlace_max_s: 2.0': 'enlace_max_s: 1.5', 'reset_reintentos: 3': 'reset_reintentos: 0'}))
-        self.assertEqual((c.vueltas, c.seguridad.enlace_max_s, c.tiempos.reset_reintentos), (2, 1.5, 0))
+        c = cargar_texto(yaml_con({'vueltas: 4': 'vueltas: 2', 'enlace_max_s: 1.5': 'enlace_max_s: 1.0', 'reset_reintentos: 3': 'reset_reintentos: 0'}))
+        self.assertEqual((c.vueltas, c.seguridad.enlace_max_s, c.tiempos.reset_reintentos), (2, 1.0, 0))
 
     # Verifica: reintentos por parada y compuerta de esperando
     def test_reintentos_por_parada_y_compuerta_de_esperando(self):
@@ -211,4 +225,3 @@ class TestMision(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-

@@ -72,7 +72,7 @@ Lo que hace: impedir movimientos no autorizados, impedir la salida durante un in
 |---|---|
 | Sin turno autorizado (o nunca llegó) | No arranca; en marcha → `SIN_AUTORIZACION` |
 | Bandera roja | `BANDERA_ROJA` en cualquier estado activo |
-| Sin enlace o último latido de más de 2 s | `ENLACE_PERDIDO` |
+| Sin enlace o último latido de más de 1.5 s (`enlace_max_s`; el validador no acepta más) | `ENLACE_PERDIDO` |
 | Estación `OFFLINE` | `ESTACION_OFFLINE` |
 | Tanda de más de 720 s | `TANDA_AGOTADA` |
 | Parada manual (`~/parar`) | `PARADA_MANUAL`, al instante |

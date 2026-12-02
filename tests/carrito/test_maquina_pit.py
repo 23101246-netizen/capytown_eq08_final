@@ -248,7 +248,7 @@ class TestAutorizacion(unittest.TestCase):
         while m.fsm.estado is E.NAVEGANDO and m.t - t0 < 10:
             m.paso(b)
         self.assertEqual((m.fsm.estado, m.fsm.motivo), (E.FALLA, 'ENLACE_PERDIDO'))
-        self.assertAlmostEqual(m.t - t0, 2.0, delta=0.6)
+        self.assertAlmostEqual(m.t - t0, 1.5, delta=0.6)
         self.assertEqual(m.planta._v, 0.0)
 
     # Verifica: estacion offline detiene
@@ -1064,4 +1064,3 @@ class TestFallos(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-

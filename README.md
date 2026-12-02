@@ -4,17 +4,16 @@
 
 ## Equipo
 
-| Número | Integrante | Parte realizada | Rol asignado |
-|---|---|---|---|
-| | | | |
-| | | | |
-| | | | |
-| | | | |
-| | | | |
+| Integrante | Parte | Carpetas principales |
+|---|---|---|
+| Jorge Rivera | Estación JetCobot (estrategia de cambio, adaptador del brazo, tiempos del pit) e integración | `estacion/`, `scripts/jetcobot/` |
+| Sebas | Carrito, evidencia, tablero web, documentación e informe | `carrito/`, `evidencia/`, `tablero/`, `docs/` |
+
+Harold855 participó hasta el 30-nov-2026 y se retiró del proyecto; su trabajo se conserva en la historia del repositorio. Reparto y reglas de trabajo: [`CLAUDE.md`](CLAUDE.md).
 
 ## Datos
 
-Configuración prevista del Grupo 6 (Roscar 4):
+Configuración prevista del Grupo 8 (ROSCar 4):
 
 | | |
 |---|---|

@@ -91,7 +91,7 @@ print(r.ok, r.pieza_dejo, r.t_cambio, r.error)
 | Lógica de validación y pasos por rol | **Simulado**: pruebas con `BrazoSimulado` |
 | Interfaz `BrazoJetCobot` (`puerto.py`) | **Supuesto**: el curso aún no publica la firma real. Si cambia, solo se ajusta ese archivo |
 | Geometría de la cuna y del brazo | **Supuesto**: falta `dock_frames.yaml` y medir el montaje |
-| Poses de trabajo | **Pendiente**: todas en `null`, se enseñan en el laboratorio |
+| Poses de trabajo | **Pendiente**: todas en `null`, se enseñan en el laboratorio con `scripts/jetcobot/laboratorio.py leer-pose` |
 | Adaptador real sobre `pymycobot` | **Pendiente**: no existe todavía |
 | Tiempo del pit | **Simulado** con duraciones de ejemplo; **pendiente de medir**. Ver el riesgo abajo |
 | Python 3.8 en la Jetson | **Supuesto**: solo análisis estático con `vermin`; probado en 3.13 |
@@ -123,7 +123,8 @@ Qué se cambió y qué queda:
 
 Cómo medir y decidir en el laboratorio:
 
-1. Cronometrar un ciclo de E2 con `scripts/jetcobot/cronometro_ciclo.py --rol 2`.
+1. Cronometrar los movimientos (`laboratorio.py medir`) y un ciclo de E2 con nuestra estrategia
+   (`laboratorio.py ciclo --rol 2`). Pasos en `scripts/jetcobot/README.md`.
 2. Con los tiempos reales por movimiento y por pinza, ver si alcanza:
    `python3 scripts/jetcobot/presupuesto_pit.py --mover 0.6 --pinza 0.3 --reusar-pinza --atajo`.
 3. Si no alcanza: subir la velocidad de `mover_coords`, acercar la recepción y el almacén a la cuna, o
@@ -140,5 +141,6 @@ python3 -m unittest discover -s tests/estacion
 
 ## Ver también
 
-- `scripts/jetcobot/README.md`: diagnóstico del brazo, cronómetro del ciclo y presupuesto del pit (no mueven el brazo).
+- `scripts/jetcobot/README.md`: el día de laboratorio paso a paso (diagnóstico, enseñar poses, medir tiempos y
+  ciclo completo con la estrategia).
 - `docs/arquitectura.md` y `docs/configuracion.md`.

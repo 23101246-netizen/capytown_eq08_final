@@ -10,7 +10,15 @@ estrategia:
   tol_pos_m: 0.04      # [reto] acople <= 4 cm. Se puede ser más estricto, no más laxo
   tol_ang_deg: 6.0     # [reto] acople <= 6 grados
   tiempo_max_s: 8.0    # [propio] tope del cambio completo; el pit total del reto es <= 10 s con acople y reset.
-                       #          Con las duraciones PLACEHOLDER del brazo simulado E2/E3 duran 15.4 s: medir
+                       #          Con las duraciones de ejemplo (1.0 s por movimiento, 0.4 s por pinza) E2/E3
+                       #          duran 15.0 s sin atajos y 13.6 s con los dos: hay que MEDIR (ver
+                       #          scripts/jetcobot/presupuesto_pit.py)
+  reusar_pinza_abierta: false  # [propio] true = no abre la pinza al empezar si el cambio anterior salió bien
+                               #          (ahorra 1 apertura). Encender solo después de ver en el lab que nada
+                               #          cierra la pinza entre pits (intervenciones, torque suelto)
+  atajo_tras_recepcion: false  # [propio] true = tras soltar en la recepción no vuelve a subir (ahorra 1
+                               #          movimiento). Encender solo si las poses enseñadas permiten salir
+                               #          en diagonal sin arrastrar la pieza que se acaba de soltar
 
 # Geometría en el marco del dock (origen en el centro del dock, x en el rumbo de llegada, y a la izquierda).
 # TODO ES [supuesto] hasta medir el montaje real y recibir dock_frames.yaml.

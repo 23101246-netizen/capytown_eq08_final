@@ -55,7 +55,7 @@ class TestEstacionYaml(Base):
     def test_construye_una_estrategia_que_funciona(self):
         c = cargar_estacion(str(CONFIG))
         args = c.argumentos_estrategia()
-        args['tiempo_max_s'] = 60.0  # las duraciones del brazo simulado son placeholders (E2 tarda 15.4 s)
+        args['tiempo_max_s'] = 60.0  # las duraciones del brazo simulado son placeholders (E2 tarda 15.0 s)
         brazo = BrazoSimulado()
         e = EstrategiaCambio(2, brazo, poses_ejemplo(2), reloj=brazo.reloj, **args)
         r = e.cambiar(PoseDock(0.0, 0.0, 0.0), 'A')
@@ -75,6 +75,29 @@ class TestEstacionYaml(Base):
         for viejo, nuevo in casos.items():
             with self.assertRaises(ErrorConfiguracion, msg=nuevo):
                 cargar_estacion(self.variante(viejo, nuevo))
+
+    # Verifica: los atajos del pit vienen apagados en el yaml del repositorio
+    def test_atajos_apagados_por_defecto(self):
+        c = cargar_estacion(str(CONFIG))
+        self.assertFalse(c.reusar_pinza_abierta); self.assertFalse(c.atajo_tras_recepcion)
+        args = c.argumentos_estrategia()
+        self.assertIs(args['reusar_pinza_abierta'], False); self.assertIs(args['atajo_tras_recepcion'], False)
+
+    # Verifica: los atajos se pueden encender y son opcionales
+    def test_atajos_se_encienden_y_son_opcionales(self):
+        c = cargar_estacion(self.variante('atajo_tras_recepcion: false', 'atajo_tras_recepcion: true'))
+        self.assertTrue(c.atajo_tras_recepcion); self.assertFalse(c.reusar_pinza_abierta)
+        texto = CONFIG.read_text(encoding='utf-8')
+        sin = '\n'.join(l for l in texto.splitlines()
+                         if not l.lstrip().startswith(('reusar_pinza_abierta', 'atajo_tras_recepcion')))
+        c = cargar_estacion(self.escribir('sin_atajos.yaml', sin))
+        self.assertFalse(c.reusar_pinza_abierta); self.assertFalse(c.atajo_tras_recepcion)
+
+    # Verifica: un atajo que no es booleano se rechaza
+    def test_atajo_no_booleano(self):
+        for valor in ('1', '"true"', 'si'):
+            with self.assertRaises(ErrorConfiguracion, msg=valor):
+                cargar_estacion(self.variante('reusar_pinza_abierta: false', f'reusar_pinza_abierta: {valor}'))
 
     # Verifica: si puede ser mas estricto
     def test_si_puede_ser_mas_estricto(self):

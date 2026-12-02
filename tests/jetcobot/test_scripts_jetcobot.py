@@ -11,6 +11,7 @@ SCRIPTS = RAIZ / 'scripts' / 'jetcobot'  # carpeta de scripts
 sys.path.insert(0, str(SCRIPTS))
 import cronometro_ciclo as cc
 import diagnostico_jetcobot as dj
+import presupuesto_pit as pp
 
 
 # Pruebas de diagnostico
@@ -85,6 +86,33 @@ class TestCronometro(unittest.TestCase):
             cc.guardar(ruta, [['f', 2, '1', 'manual', 'inicio', '0.000', '0.000']])
             cc.guardar(ruta, [['f', 2, '2', 'manual', 'inicio', '0.000', '0.000']])
             self.assertEqual(len(ruta.read_text().splitlines()), 3)
+
+
+# Pruebas del presupuesto del pit
+class TestPresupuesto(unittest.TestCase):
+    # Verifica: E2 sin atajos con las duraciones de ejemplo (13 mov y 5 de pinza)
+    def test_e2_sin_atajos(self):
+        f = pp.calcular(2, 1.0, 0.4, 8.0)
+        self.assertEqual((f['movimientos'], f['pinza']), (13, 5))
+        self.assertAlmostEqual(f['total_s'], 15.0); self.assertAlmostEqual(f['margen_s'], -7.0)
+        self.assertAlmostEqual(f['max_por_movimiento_s'], (8.0 - 2.0) / 13)
+
+    # Verifica: con los dos atajos E2 baja a 12 mov y 4 de pinza
+    def test_e2_con_atajos(self):
+        f = pp.calcular(2, 0.5, 0.3, 8.0, pinza_abierta=True, atajo=True)
+        self.assertEqual((f['movimientos'], f['pinza']), (12, 4))
+        self.assertAlmostEqual(f['total_s'], 7.2)
+
+    # Verifica: la línea de comandos termina bien y rechaza duraciones absurdas
+    def test_linea_de_comandos(self):
+        self.assertEqual(pp.main(['--rol', '2', '--mover', '0.5']), 0)
+        with self.assertRaises(SystemExit):
+            pp.main(['--mover', '0'])
+
+    # Verifica: el script no da órdenes al brazo
+    def test_no_mueve_el_brazo(self):
+        texto = (SCRIPTS / 'presupuesto_pit.py').read_text(encoding='utf-8')
+        self.assertNotRegex(texto, r'send_coords|send_angles|set_gripper|release_all_servos|mover_coords\(')
 
 
 if __name__ == '__main__':

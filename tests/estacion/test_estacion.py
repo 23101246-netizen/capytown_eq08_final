@@ -10,7 +10,7 @@ sys.path.insert(0, str(RAIZ))
 sys.path.insert(0, str(RAIZ / 'estacion' / 'src'))
 from app_equipo.brazo_simulado import BrazoSimulado
 from app_equipo.compensacion_pose import GeometriaEstacion, compensar
-from app_equipo.estrategia import EstrategiaCambio
+from app_equipo.estrategia import EstrategiaCambio, contar, secuencia
 from app_equipo.posiciones import ErrorConfiguracion, desde_dict, requeridas
 from app_equipo.puerto import PoseDock
 from app_equipo.roles import ROLES
@@ -125,7 +125,8 @@ class TestEstrategia(unittest.TestCase):
             self.assertTrue(e.cambiar(NOMINAL, pieza).ok)
             t[rol] = b.reloj.t
         self.assertAlmostEqual(t[1], 8.2); self.assertAlmostEqual(t[4], 8.2)
-        self.assertAlmostEqual(t[2], 15.4); self.assertAlmostEqual(t[3], 15.4)
+        # E2/E3: 13 movimientos + 5 de pinza (antes 6: la apertura antes del almacén sobraba)
+        self.assertAlmostEqual(t[2], 15.0); self.assertAlmostEqual(t[3], 15.0)
 
     # Verifica: pieza inesperada no mueve
     def test_pieza_inesperada_no_mueve(self):
@@ -225,3 +226,99 @@ class TestEstrategia(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
+
+
+# Pruebas de los pasos y los atajos del pit
+class TestPasosDelPit(unittest.TestCase):
+    # Verifica: conteo por rol sin atajos (movimientos, pinza)
+    def test_conteo_sin_atajos(self):
+        self.assertEqual(contar(secuencia(1)), (7, 3))
+        self.assertEqual(contar(secuencia(2)), (13, 5))
+        self.assertEqual(contar(secuencia(3)), (13, 5))
+        self.assertEqual(contar(secuencia(4)), (7, 3))
+
+    # Verifica: conteo por rol con los dos atajos
+    def test_conteo_con_atajos(self):
+        c = {r: contar(secuencia(r, pinza_abierta=True, atajo_tras_recepcion=True)) for r in ROLES}
+        self.assertEqual(c, {1: (7, 2), 2: (12, 4), 3: (12, 4), 4: (6, 2)})
+
+    # Verifica: nunca se cierra la pinza sin haberla abierto antes en la misma secuencia o al empezar
+    def test_la_pinza_se_abre_antes_de_cada_cierre(self):
+        for rol in ROLES:
+            for abierta in (False, True):
+                estado = abierta
+                for n in secuencia(rol, pinza_abierta=abierta):
+                    if n.startswith('cerrar_pinza'):
+                        self.assertTrue(estado, f'rol {rol}: {n} con la pinza cerrada')
+                        estado = False
+                    elif n.startswith('abrir_pinza'):
+                        estado = True
+                self.assertTrue(estado, f'rol {rol}: termina con la pinza cerrada')
+
+    # Verifica: todas las secuencias terminan en la pose libre
+    def test_termina_en_pose_libre(self):
+        for rol in ROLES:
+            self.assertEqual(secuencia(rol, atajo_tras_recepcion=True)[-1], 'pose_libre')
+
+    # Verifica: el primer cambio siempre abre la pinza aunque se pida reusarla
+    def test_primer_cambio_abre_la_pinza(self):
+        e, b = estrategia(2, tiempo_max_s=60.0, reusar_pinza_abierta=True)
+        e.cambiar(NOMINAL, 'A')
+        self.assertEqual(b.nombres()[0], 'abrir_pinza')
+
+    # Verifica: tras un cambio exitoso, el siguiente omite la apertura inicial
+    def test_segundo_cambio_reusa_la_pinza(self):
+        e, b = estrategia(2, tiempo_max_s=60.0, reusar_pinza_abierta=True)
+        self.assertTrue(e.cambiar(NOMINAL, 'A').ok)
+        n = len(b.llamadas)
+        self.assertTrue(e.cambiar(NOMINAL, 'A').ok)
+        self.assertEqual(b.nombres()[n], 'mover_coords')
+        self.assertEqual(contar(e.pasos_previstos()), (13, 4))
+
+    # Verifica: sin la opción, siempre abre al empezar
+    def test_sin_opcion_siempre_abre(self):
+        e, b = estrategia(2, tiempo_max_s=60.0)
+        e.cambiar(NOMINAL, 'A'); n = len(b.llamadas); e.cambiar(NOMINAL, 'A')
+        self.assertEqual(b.nombres()[n], 'abrir_pinza')
+
+    # Verifica: tras un fallo a medio cambio, el siguiente vuelve a abrir
+    def test_tras_un_fallo_vuelve_a_abrir(self):
+        b = BrazoSimulado(fallar_en=22)  # falla dentro del segundo cambio
+        e, _ = estrategia(2, brazo=b, tiempo_max_s=60.0, reusar_pinza_abierta=True)
+        self.assertTrue(e.cambiar(NOMINAL, 'A').ok)
+        self.assertFalse(e.cambiar(NOMINAL, 'A').ok)
+        n = len(b.llamadas)
+        e.cambiar(NOMINAL, 'A')
+        self.assertEqual(b.nombres()[n], 'abrir_pinza')
+
+    # Verifica: un rechazo sin movimiento no olvida que la pinza está abierta
+    def test_rechazo_sin_mover_conserva_la_pinza(self):
+        e, b = estrategia(2, tiempo_max_s=60.0, reusar_pinza_abierta=True)
+        e.cambiar(NOMINAL, 'A')
+        self.assertEqual(e.cambiar(NOMINAL, 'B').error, 'PIEZA_INESPERADA')
+        n = len(b.llamadas)
+        e.cambiar(NOMINAL, 'A')
+        self.assertEqual(b.nombres()[n], 'mover_coords')
+
+    # Verifica: al reanudar con fijar_indice se vuelve a abrir
+    def test_reanudar_vuelve_a_abrir(self):
+        e, b = estrategia(2, tiempo_max_s=60.0, reusar_pinza_abierta=True)
+        e.cambiar(NOMINAL, 'A'); e.fijar_indice(1); n = len(b.llamadas)
+        e.cambiar(NOMINAL, 'A')
+        self.assertEqual(b.nombres()[n], 'abrir_pinza')
+
+    # Verifica: con el atajo no vuelve a la aproximación de la recepción
+    def test_atajo_no_sube_tras_recepcion(self):
+        e, b = estrategia(4, atajo_tras_recepcion=True)
+        self.assertTrue(e.cambiar(NOMINAL, 'C').ok)
+        movs = [a for n, a in b.llamadas if n == 'mover_coords']
+        i = movs.index((100, 150, 125, -180, 0, 0))  # recepcion_dejar[0]
+        self.assertEqual(movs[i + 1], (100, 0, 250, -180, 0, 0))  # directo a la pose libre
+
+    # Verifica: tiempos simulados con atajos
+    def test_tiempos_con_atajos(self):
+        e, b = estrategia(3, tiempo_max_s=60.0, atajo_tras_recepcion=True, reusar_pinza_abierta=True)
+        e.cambiar(NOMINAL, 'B'); t1 = b.reloj.t
+        e.cambiar(NOMINAL, 'B')
+        self.assertAlmostEqual(t1, 14.0)  # primer cambio: 12 mov + 5 pinza
+        self.assertAlmostEqual(b.reloj.t - t1, 13.6)  # siguientes: 12 mov + 4 pinza

@@ -93,17 +93,41 @@ print(r.ok, r.pieza_dejo, r.t_cambio, r.error)
 | Geometría de la cuna y del brazo | **Supuesto**: falta `dock_frames.yaml` y medir el montaje |
 | Poses de trabajo | **Pendiente**: todas en `null`, se enseñan en el laboratorio |
 | Adaptador real sobre `pymycobot` | **Pendiente**: no existe todavía |
-| Tiempo del pit | **Pendiente de medir**. Ver el riesgo abajo |
+| Tiempo del pit | **Simulado** con duraciones de ejemplo; **pendiente de medir**. Ver el riesgo abajo |
 | Python 3.8 en la Jetson | **Supuesto**: solo análisis estático con `vermin`; probado en 3.13 |
 
 ### Riesgo principal: el tiempo
 
-El pit completo debe durar **10 s o menos**, contando acople y reset. El brazo simulado usa duraciones de ejemplo, **no medidas**: 1.0 s por movimiento y 0.4 s por pinza. Con ellas:
+El pit completo debe durar **10 s o menos**, contando acople y reset; el tope del brazo en `estacion.yaml` es
+`tiempo_max_s: 8.0`. El brazo simulado usa duraciones de ejemplo, **no medidas**: 1.0 s por movimiento y
+0.4 s por pinza.
 
-- E1 y E4 (solo colocan o solo retiran): 7 movimientos y 3 acciones de pinza ≈ **8.2 s**.
-- E2 y E3 (retiran y colocan): 13 movimientos y 6 acciones de pinza ≈ **15.4 s**, que pasa el límite. Con el tope de 8 s del YAML, la estrategia corta E2 con `TIEMPO_EXCEDIDO antes de almacen_agarre`.
+| Rol | Sin atajos | Con los dos atajos (desde el 2.º pit) |
+|---|---|---|
+| E1 (solo coloca) | 7 mov + 3 pinza ≈ **8.2 s** | 7 mov + 2 pinza ≈ 7.8 s |
+| E2 y E3 (retiran y colocan) | 13 mov + 5 pinza ≈ **15.0 s** | 12 mov + 4 pinza ≈ **13.6 s** |
+| E4 (solo retira) | 7 mov + 3 pinza ≈ **8.2 s** | 6 mov + 2 pinza ≈ 6.8 s |
 
-Lo primero en el laboratorio es medir los tiempos reales con `scripts/jetcobot/cronometro_ciclo.py`.
+Qué se cambió y qué queda:
+
+- **Siempre (sin riesgo):** E2 y E3 ya no abren la pinza antes de ir al almacén. Acaban de soltar la pieza en la
+  recepción, así que ya está abierta. Ahorra 0.4 s (antes 15.4 s).
+- **Atajo `reusar_pinza_abierta`** (apagado): todo cambio exitoso termina con la pinza abierta, así que el
+  siguiente no la vuelve a abrir. Se olvida tras cualquier fallo, excepción o `fijar_indice`. Encender solo si en
+  el laboratorio se ve que nada la cierra entre pits.
+- **Atajo `atajo_tras_recepcion`** (apagado): tras soltar en la recepción no vuelve a subir; va directo a la
+  pose siguiente. Encender solo si las poses enseñadas permiten salir en diagonal sin arrastrar la pieza.
+- **Lo que falta no se arregla quitando pasos:** aun con los dos atajos, E2 y E3 necesitan que cada movimiento
+  dure **0.53 s o menos en promedio** (con pinza de 0.4 s). Depende de la velocidad del brazo y de lo cerca
+  que estén la cuna, la recepción y el almacén. Por eso hay que medir.
+
+Cómo medir y decidir en el laboratorio:
+
+1. Cronometrar un ciclo de E2 con `scripts/jetcobot/cronometro_ciclo.py --rol 2`.
+2. Con los tiempos reales por movimiento y por pinza, ver si alcanza:
+   `python3 scripts/jetcobot/presupuesto_pit.py --mover 0.6 --pinza 0.3 --reusar-pinza --atajo`.
+3. Si no alcanza: subir la velocidad de `mover_coords`, acercar la recepción y el almacén a la cuna, o
+   bajar la altura de las poses de aproximación (menos recorrido vertical).
 
 ## Pruebas
 
@@ -112,9 +136,9 @@ pip install pyyaml           # las pruebas de configuración necesitan PyYAML
 python3 -m unittest discover -s tests/estacion
 ```
 
-38 pruebas en `tests/estacion/`, todas con el brazo simulado.
+53 pruebas en `tests/estacion/`, todas con el brazo simulado.
 
 ## Ver también
 
-- `scripts/jetcobot/README.md`: diagnóstico del brazo y cronómetro del ciclo (no mueven el brazo).
+- `scripts/jetcobot/README.md`: diagnóstico del brazo, cronómetro del ciclo y presupuesto del pit (no mueven el brazo).
 - `docs/arquitectura.md` y `docs/configuracion.md`.

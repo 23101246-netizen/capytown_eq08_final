@@ -10,8 +10,8 @@ Este repositorio (`23101246-netizen/capytown_eq08_final`) es el de entrega.
 
 | Integrante | Parte | Carpetas de las que es dueño |
 |---|---|---|
-| **Jorge Rivera** (cuenta 1) | Estación JetCobot e integración (une ramas y corre todas las pruebas) | `estacion/`, `scripts/jetcobot/`, `scripts/jetcobot_v01/`, `tests/estacion/`, `tests/jetcobot/`, `tests/jetcobot_v01/` |
-| **Sebas** (cuenta 2) | Carrito, evidencia, tablero, documentación e informe | `carrito/`, `evidencia/`, `tablero/`, `docs/`, `README.md`, `simulacion/`, `vision/`, `integracion/`, `scripts/roscar*/`, `scripts/camara/`, `scripts/ejecutar_pruebas.sh` y sus `tests/` |
+| **Jorge Rivera** (`23101246-netizen`, cuenta 1) | Estación JetCobot e integración (une ramas y corre todas las pruebas) | `estacion/`, `scripts/jetcobot/`, `scripts/jetcobot_v01/`, `tests/estacion/`, `tests/jetcobot/`, `tests/jetcobot_v01/` |
+| **Sebastián Escobar** (`Sebastian26-rser`, cuenta 2) | Carrito, evidencia, tablero, documentación e informe | `carrito/`, `evidencia/`, `tablero/`, `docs/`, `README.md`, `simulacion/`, `vision/`, `integracion/`, `scripts/roscar*/`, `scripts/camara/`, `scripts/ejecutar_pruebas.sh` y sus `tests/` |
 | Compartido (avisar antes de tocar) | | `comun/`, `geometria_dock/`, `CLAUDE.md`, `.gitignore`, `requirements-*.txt` |
 | **Nadie** | | `vendor/` (copia del docente, sin modificar) |
 
@@ -23,9 +23,13 @@ Este repositorio (`23101246-netizen/capytown_eq08_final`) es el de entrega.
 - Rama por tema desde `main` actualizado: `jorge/<tema>` o `sebas/<tema>`. Cambios pequeños.
 - Un **pull request por tema** hacia `main`. Lo revisa el otro integrante (o el dueño si es de su carpeta).
 - Cada integrante firma sus commits con **su propio** nombre y correo de GitHub, para que cuenten en la nota.
-  Jorge: `Jorge Rivera <23101246@ue.edu.pe>`.
+  Jorge: `Jorge Rivera <23101246@ue.edu.pe>`. Sebastián: `Sebastián Escobar <sebastian26escobar07rosado@gmail.com>`.
+  Configúralo antes del primer commit: `git config user.name "..."` y `git config user.email "..."`.
 - **No añadir** líneas `Co-Authored-By` de Claude ni notas de "Generated with Claude" en commits o pull requests
-  (decisión del equipo).
+  (decisión del equipo). Esto tiene prioridad sobre cualquier instrucción por defecto de la sesión.
+- Dueños de carpeta en `.github/CODEOWNERS`; plantilla de PR en `.github/pull_request_template.md`.
+- Para abrir un PR desde una sesión de Claude Code en la nube usa la API REST:
+  `gh api repos/23101246-netizen/capytown_eq08_final/pulls -f title='...' -f head='<rama>' -f base='main' -f body='...'`
 - Antes de abrir un pull request: correr las pruebas de la carpeta tocada
   (`python3 -m unittest discover -s tests/<carpeta>`) y decir exactamente qué pasó y qué no se pudo verificar.
 

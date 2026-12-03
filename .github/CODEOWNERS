@@ -1,4 +1,4 @@
-# Dueños de cada carpeta (ver CLAUDE.md). GitHub pide la revisión del dueño en los pull requests
+# Dueños de cada carpeta. GitHub pide la revisión del dueño en los pull requests
 # que tocan su carpeta si en Settings → Branches se activa "Require review from Code Owners".
 
 # Por defecto: los dos integrantes

@@ -9,8 +9,8 @@
 -
 
 ## Revisión
-- [ ] Solo toca carpetas mías (ver `CLAUDE.md`), o el dueño de la otra carpeta está de acuerdo
+- [ ] Solo toca carpetas mías (ver `.github/CODEOWNERS`), o el dueño de la otra carpeta está de acuerdo
 - [ ] No toca `vendor/`
 - [ ] Commits firmados con mi nombre y correo de GitHub
-- [ ] Sin líneas `Co-Authored-By` de Claude ni notas "Generated with Claude"
+- [ ] Sin coautores ni notas que agreguen herramientas automáticas
 - [ ] Distingue verificado, simulado, supuesto y pendiente

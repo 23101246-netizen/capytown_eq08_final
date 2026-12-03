@@ -46,9 +46,9 @@ class Parametros:
     w_giro: float = 0.50       # rad/s de los giros en lazo abierto
     w_max: float = 0.80        # rad/s, tope del control
     # Recta: error lateral d (m), positivo si el robot está a la izquierda de la línea
-    kp: float = 3.0
-    ki: float = 0.0
-    kd: float = 8.0            # actúa sobre d' = v·sin(error de rumbo); RC-1: con 4 zigzagueaba a 0.10 m/s
+    kp: float = 1.0            # 3-dic en el ROSCar 4: con kp 3 / kd 8 (RC-1) el rumbo oscilaba ±10° y crecía,
+    ki: float = 0.0            # porque el robot reacciona con ~1 s de retardo. kp 1 / kd 4 lo amortigua
+    kd: float = 4.0            # actúa sobre d' = v·sin(error de rumbo)
     # Giro: error de rumbo (rad)
     kp_yaw: float = 1.0        # RC-1: con 10 el robot real oscilaba ±15-20°
     ki_yaw: float = 0.2        # RC-1: sin integral el giro quedaba 1-2° corto y a veces se pegaba

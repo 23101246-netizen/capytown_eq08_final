@@ -7,7 +7,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]  # raíz del repositorio
 sys.path.insert(0, str(RAIZ))
-sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar_v01'))
+sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mensajes_contrato as mcon
 from carrito.granprix_carrito import transformacion_camara_dock as mc

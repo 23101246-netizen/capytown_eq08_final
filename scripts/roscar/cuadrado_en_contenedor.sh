@@ -40,11 +40,11 @@ else
   LANZADO=$!
 fi
 
-echo "Esperando /odom (hasta 40 s)..."
+echo "Esperando /odom (hasta 60 s)..."
 OK=0
-for _ in $(seq 1 20); do
-  if timeout 2 ros2 topic echo --once /odom >/dev/null 2>&1; then OK=1; break; fi
-  sleep 1
+for _ in $(seq 1 6); do
+  # cada intento crea un nodo nuevo, y en el Pi el descubrimiento puede tardar varios segundos
+  if timeout 10 ros2 topic echo --once /odom >/dev/null 2>&1; then OK=1; break; fi
 done
 if [ "$OK" != 1 ]; then
   echo "ERROR: no llega /odom. Revisa el registro del bringup en experimentos/cuadrado/ y que el robot esté encendido." >&2

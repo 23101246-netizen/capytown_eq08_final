@@ -9,7 +9,7 @@
 | Jorge Rivera | Estación JetCobot (estrategia de cambio, adaptador del brazo, tiempos del pit) e integración | `estacion/`, `scripts/jetcobot/` |
 | Sebas | Carrito, evidencia, tablero web, documentación e informe | `carrito/`, `evidencia/`, `tablero/`, `docs/` |
 
-Harold855 participó hasta el 30-nov-2026 y se retiró del proyecto; su trabajo se conserva en la historia del repositorio. Reparto y reglas de trabajo: [`CLAUDE.md`](CLAUDE.md).
+Harold855 participó hasta el 30-nov-2026 y se retiró del proyecto; su trabajo se conserva en la historia del repositorio. Dueños de cada carpeta: [`.github/CODEOWNERS`](.github/CODEOWNERS).
 
 ## Datos
 
@@ -105,7 +105,7 @@ Bono: +1 por odometría visual documentada
 - `simulacion/`: modelo del simulador del HTML, barridos de parámetros e imágenes sintéticas.
 - `evidencia/` y `tablero/`: verificador de evidencia, registro experimental y panel del tablero (prototipo).
 - `scripts/`: entorno, pruebas, diagnósticos (ROSCar, JetCobot), calibración de cámara y copias históricas de RC-0 y RC-1.
-- `tests/`: 930 pruebas propias. `experimentos/`: pruebas de laboratorio, separadas de la evidencia oficial.
+- `tests/`: 976 pruebas propias. `experimentos/`: pruebas de laboratorio, separadas de la evidencia oficial.
 - `vendor/granprix/`: copia fija del repositorio del docente, **sin modificar**.
 - `docs/`: documentación; el índice está en [`docs/README.md`](docs/README.md).
 
@@ -113,10 +113,9 @@ Este repositorio es provisional: no es un fork de `granprix-esan`, y las carpeta
 
 ## Documentación
 
-- [`docs/referencia_del_reto.md`](docs/referencia_del_reto.md): reglas, pit, tópicos MQTT, evidencia, intervenciones, riesgos y preguntas abiertas al docente.
-- [`docs/desarrollo_realizado.md`](docs/desarrollo_realizado.md): qué se construyó, con qué evidencia y qué falta.
-- [`docs/arquitectura.md`](docs/arquitectura.md) y [`docs/requerimientos.md`](docs/requerimientos.md).
-- [`docs/contexto_analisis.md`](docs/contexto_analisis.md) y [`contexto_division_reto_final.md`](contexto_division_reto_final.md): análisis previo y reparto del trabajo.
+- [`docs/README.md`](docs/README.md): índice de toda la documentación, agrupada por lo que se necesita hacer.
+- [`docs/arquitectura.md`](docs/arquitectura.md): cómo encaja el código del equipo con la arquitectura del curso.
+- [`docs/guion_laboratorio.md`](docs/guion_laboratorio.md): guion del día de laboratorio con el ROSCar.
 
 ## Antecedentes (retos pasados)
 

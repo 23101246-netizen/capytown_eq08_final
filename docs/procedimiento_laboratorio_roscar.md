@@ -2,7 +2,7 @@
 
 Recopila lo que **ya funcionó** en el ROSCar 4 en los retos anteriores. No sustituye la verificación en el robot asignado al GranPrix: cada paso debe comprobarse antes de fiarse de él.
 
-Fuentes: `RC-0_MicroRos_Pi5` (`README.md`, `setup_log.txt`, `scripts/`) y RC-1, rama `claude/sleepy-knuth-kc6wex`, archivo `docs/rc1_g8/avance_parteE.txt` (sección 4). Copias del código usado: `scripts/historicos/`.
+Fuentes: `RC-0_MicroRos_Pi5` (`README.md`, `setup_log.txt`, `scripts/`) y RC-1 ([`Harold855/microrospi5-sim_capytown_G8`](https://github.com/Harold855/microrospi5-sim_capytown_G8)), archivo `docs/rc1_g8/avance_parteE.txt` (sección 4). Copias del código usado: `scripts/historicos/`.
 
 ## 1. Antes de encender
 - Batería ≥ 70 (valor crudo de `/battery`; la unidad no está confirmada). Con la batería agotada el Pi se apaga y se pierden la hora y el bringup.
@@ -35,7 +35,7 @@ ros2 topic info /cmd_vel -v          # nadie más publicando (teleop_key cerrado
 ros2 topic hz /odom                  # ≈ 11 Hz en RC-0/RC-1
 ros2 topic echo /battery --once
 ```
-Con nuestro repositorio: `bash scripts/roscar_v01/preflight.sh` y `python3 scripts/roscar_v01/diagnostico_roscar.py` (da un veredicto OK/AVISO/FALLA; no seguir si hay FALLA).
+Con nuestro repositorio: `bash scripts/roscar/preflight.sh` y `python3 scripts/roscar/diagnostico_roscar.py` (da un veredicto OK/AVISO/FALLA; no seguir si hay FALLA).
 
 ## 6. Errores que ya ocurrieron
 1. **Cortar el nodo antes de que termine** (Ctrl+C o `timeout`): el robot conservó la última orden y siguió girando. Siempre publicar ceros a continuación y tener a alguien en el interruptor.
@@ -58,9 +58,9 @@ docker exec ros2_dev sha256sum /root/yahboomcar_ws/src/capytown_esan/capytown_es
 ```
 
 ## 8. Con los scripts de este repositorio
-1. `bash scripts/roscar_v01/preflight.sh` y revisar el archivo.
-2. `python3 scripts/roscar_v01/prueba_movimiento.py recta --distancia 0.25` (solo cálculo) y luego con `--ejecutar --zona-segura`.
-3. Medir y registrar: `scripts/roscar_v01/registrar_medicion.py … --auto`; con 5 corridas por condición, `analizar_movimientos.py`.
+1. `bash scripts/roscar/preflight.sh` y revisar el archivo.
+2. `python3 scripts/roscar/prueba_movimiento.py recta --distancia 0.25` (solo cálculo) y luego con `--ejecutar --zona-segura`.
+3. Medir y registrar: `scripts/roscar/registrar_medicion.py … --auto`; con 5 corridas por condición, `analizar_movimientos.py`.
 4. Anotar la sesión en `docs/bitacora_laboratorio.md`.
 
-Los scripts de `roscar_v01` **nunca se han ejecutado contra ROS 2 real**. Como alternativa probada en el robot existe `scripts/historicos/rc0/capytown_esan/secuencia_rc0.py` (simulación por defecto, cuenta atrás, escribir `MOVER`, parada por odometría).
+Los scripts de `scripts/roscar` **nunca se han ejecutado contra ROS 2 real**. Como alternativa probada en el robot existe `scripts/historicos/rc0/capytown_esan/secuencia_rc0.py` (simulación por defecto, cuenta atrás, escribir `MOVER`, parada por odometría).

@@ -1,11 +1,11 @@
 # Código histórico de RC-0 y RC-1 (copias sin modificar)
 
-Herramientas que **ya se ejecutaron en el ROSCar** en los retos anteriores. Se conservan como referencia y para reutilizar durante la migración. **No son código nuevo del GranPrix y no se editan aquí**: si hace falta cambiar algo, se copia a `scripts/roscar_v01/` y se adapta allí.
+Herramientas que **ya se ejecutaron en el ROSCar** en los retos anteriores. Se conservan como referencia y para reutilizar durante la migración. **No son código nuevo del GranPrix y no se editan aquí**: si hace falta cambiar algo, se copia a `scripts/roscar/` y se adapta allí.
 
 | Origen | Commit | Carpeta |
 |---|---|---|
 | [RC-0_MicroRos_Pi5](https://github.com/Harold855/RC-0_MicroRos_Pi5) (`main`) | `751b5fb` (2026-11-05) | `rc0/` (conserva su estructura de carpetas, porque los scripts se llaman entre sí con rutas relativas a esa raíz) |
-| [microrospi5-sim_capytown_G8](https://github.com/Harold855/microrospi5-sim_capytown_G8), rama `claude/sleepy-knuth-kc6wex` | `a42b5a1` (2026-11-20) | `rc1/wheel_params_g8.yaml` |
+| [microrospi5-sim_capytown_G8](https://github.com/Harold855/microrospi5-sim_capytown_G8) | `a42b5a1` (2026-11-20) | `rc1/wheel_params_g8.yaml` |
 
 ## Qué es cada cosa
 
@@ -27,7 +27,7 @@ Herramientas que **ya se ejecutaron en el ROSCar** en los retos anteriores. Se c
 Qué **no** se copió y por qué:
 - `RC-0/config/wheel_params.yaml`: **tiene valores equivocados** (`0.0230` y `0.1350`, los de una prueba de sensibilidad). Usar `rc1/wheel_params_g8.yaml`.
 - Los scripts de RC-1 (`rc1_correr.sh`, `rc1_analiza_real.py`, ...): dependen del nodo del curso `cuadrado_controller.py`, que no se versiona.
-- Las gráficas reconstruidas con IA, los CSV de resultados y los bags vacíos.
+- Las gráficas reconstruidas (no medidas), los CSV de resultados y los bags vacíos.
 
 ## Qué hay que adaptar antes de usarlos en el GranPrix
 1. **Rutas del Pi5:** asumen el contenedor `ros2_dev` y `/root/yahboomcar_ws/install/setup.bash`. Comprobar que existen en el robot asignado.

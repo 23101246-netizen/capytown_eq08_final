@@ -577,7 +577,7 @@ class TestConLaMaquinaDeLaMision(unittest.TestCase):
         m, e = mundo()
         hasta(m, E.NAVEGANDO)
         e.enlace(True, mudo=True)
-        for _ in range(20):  # 1 s de silencio < 2 s de enlace_max_s
+        for _ in range(20):  # 1 s de silencio < 1.5 s de enlace_max_s
             m.paso(lambda mm: None)
         e.enlace(True)
         for _ in range(100):
@@ -772,4 +772,3 @@ class TestCompatibleConElAdaptador(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-

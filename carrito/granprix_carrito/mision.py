@@ -13,6 +13,7 @@ from .configuracion import DIRECTORIO_DEFECTO
 from .docks import ORDEN, siguiente
 
 VERSION = 1  # versión del formato
+ENLACE_MAX_RETO_S = 1.5  # reto: el carro para si pierde el broker 1.5 s; ninguna configuración puede pasar de aquí
 # plazos que deben ser positivos
 LIMITES_ESTADO = ('navegando_margen_s', 'midiendo_s', 'acoplando_s', 'solicitando_s', 'esperando_resultado_s',
                   'recalibrando_s', 'saliendo_s')
@@ -41,7 +42,7 @@ class Tiempos:
 class Seguridad:
     requiere_autorizacion: bool = True  # sin turno no hay movimiento
     requiere_enlace: bool = True  # sin enlace no hay movimiento
-    enlace_max_s: float = 2.0  # antigüedad máxima del enlace (s)
+    enlace_max_s: float = ENLACE_MAX_RETO_S  # antigüedad máxima del enlace (s; reto: 1.5)
     estacion_offline_aborta: bool = True  # una estación OFFLINE aborta
     solicitar_solo_si_esperando: bool = True  # el supervisor solo acepta con la estación en ESPERANDO (doc. 02)
     # motivos que confirman que el brazo no se movió
@@ -80,6 +81,8 @@ class ConfigMision:
             raise ValueError('rechazos_previos debe ser una lista no vacía de motivos')
         if t.tanda_max_s > 720.0 or t.pit_max_s > 10.0:
             raise ValueError('la tanda no puede pasar de 720 s ni el pit de 10 s (reglas del reto)')
+        if self.seguridad.enlace_max_s > ENLACE_MAX_RETO_S:
+            raise ValueError(f'enlace_max_s no puede pasar de {ENLACE_MAX_RETO_S} s (regla del reto: parar si se pierde el broker 1.5 s)')
 
 
 # Resumen de un pit cerrado
@@ -249,11 +252,10 @@ def cargar_mision(ruta: Optional[str] = None) -> ConfigMision:
             or len(set(previos)) != len(previos):
         raise ye.ErrorYaml('mision.seguridad.rechazos_previos debe ser una lista no vacía de textos sin repetir')
     seg = Seguridad(ye.booleano(s, 'requiere_autorizacion', 'mision.seguridad'), ye.booleano(s, 'requiere_enlace', 'mision.seguridad'),
-                    ye.numero(s, 'enlace_max_s', 'mision.seguridad', 0, 30, exclusivo_min=True),
+                    ye.numero(s, 'enlace_max_s', 'mision.seguridad', 0, ENLACE_MAX_RETO_S, exclusivo_min=True),
                     ye.booleano(s, 'estacion_offline_aborta', 'mision.seguridad'),
                     ye.booleano(s, 'solicitar_solo_si_esperando', 'mision.seguridad'), tuple(previos))
     try:
         return ConfigMision(ye.entero(d, 'equipo', 'mision', 1, 99), ye.entero(d, 'vueltas', 'mision', 1, 10), tuple(piezas), tiempos, seg)
     except ValueError as e:
         raise ye.ErrorYaml(f'mision: {e}') from e
-

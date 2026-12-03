@@ -41,7 +41,7 @@ Orden de trabajo para pasar de "simulado" a "probado en el robot". Cada etapa ti
    ros2 launch capytown_esan bringup.launch.py      # el que tenga el robot; ver procedimiento_laboratorio_roscar.md §3
    ```
    Si el robot es el ROSCar 4, se puede pasar `wheel_params:=/root/wheel_params_g8.yaml` (de `scripts/historicos/rc1/`). Si es otro robot, **no**.
-4. **Dependencias** en el contenedor (una sola vez): `pip install pyyaml opencv-python-headless numpy pupil-apriltags`. Si no hay internet en el Pi, anotarlo: sin `pupil-apriltags` no hay visión.
+4. **Dependencias** en el contenedor: el Pi no tiene internet, así que no se instala nada con `pip`. Sin `pupil-apriltags` (no tiene versión para aarch64) la visión usa sola el detector de respaldo con `cv2.aruco` (`vision/detector_aruco.py`); solo hace falta que el OpenCV del contenedor traiga aruco. `preflight.sh` dice cuál detector se usará. Comprobarlo a mano: `python3 -c "import cv2; print(cv2.__version__, hasattr(cv2, 'aruco') and hasattr(cv2.aruco, 'DICT_APRILTAG_36h11'))"` debe terminar en `True`.
 5. **Diagnóstico** en otra terminal del contenedor, desde `/root/capytown_eq08_final`:
    ```bash
    export ROS_DOMAIN_ID=8 ROS_LOCALHOST_ONLY=1

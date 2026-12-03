@@ -24,6 +24,10 @@ printf 'ROS_DISTRO=%s\nROS_DOMAIN_ID=%s\nROS_LOCALHOST_ONLY=%s\n' "${ROS_DISTRO:
 run python3 --version
 # comprueba PyYAML
 python3 -c 'import yaml; print("PyYAML", yaml.__version__)' 2>/dev/null || echo 'AVISO: este python3 no tiene PyYAML: las configuraciones YAML del carrito no se podrán cargar aquí (pip install pyyaml o apt install python3-yaml)'
+# detector AprilTag: pupil-apriltags o, si falta, el respaldo con cv2.aruco (vision/detector_aruco.py)
+python3 -c 'import pupil_apriltags; print("detector AprilTag: pupil-apriltags")' 2>/dev/null \
+  || (cd "$ROOT" && python3 -c 'from vision import detector_aruco as d; print("detector AprilTag: respaldo,", d.disponible())' 2>/dev/null) \
+  || echo 'AVISO: sin detector AprilTag: no hay pupil-apriltags y este OpenCV no trae aruco con tag36h11 (no habrá visión)'
 # contenedores (si hay docker)
 if command -v docker >/dev/null; then run docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'; fi
 # espacio en disco

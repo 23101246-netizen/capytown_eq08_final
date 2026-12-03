@@ -111,6 +111,11 @@ class TestComandos(unittest.TestCase):
         self.assertIn('trap limpiar EXIT', texto)
         self.assertIn("geometry_msgs/msg/Twist '{}'", texto)
 
+    # Verifica: set -u se activa después de cargar ROS (el setup.bash de Humble usa variables sin definir)
+    def test_set_u_despues_de_ros(self):
+        texto = (RAIZ / 'scripts' / 'roscar' / 'cuadrado_en_contenedor.sh').read_text(encoding='utf-8')
+        self.assertLess(texto.index('source /opt/ros/humble/setup.bash'), texto.index('\nset -u\n'))
+
     # Verifica: el código del docente no está copiado en el repositorio
     def test_sin_codigo_del_docente(self):
         for f in (RAIZ / 'scripts').rglob('*.py'):

@@ -70,3 +70,12 @@ Mientras la parada de bajo nivel no esté verificada, no pasar de 0.25 m ni de 1
 | `analizar_acople.py` | Resumen y gráficos SVG (errores antes y después, escalas) del CSV de paradas |
 
 Detalle, advertencias de seguridad y resultados de simulación: [`docs/acople.md`](../../docs/acople.md). El modo `ensayo` solo se probó contra un `rclpy` sustituto.
+
+## Día con el robot (v0.4)
+
+Orden de trabajo completo, con criterios para pasar de una etapa a otra: [`docs/guion_laboratorio.md`](../../docs/guion_laboratorio.md). Bitácora: [`docs/bitacora_laboratorio.md`](../../docs/bitacora_laboratorio.md).
+
+| Archivo | Para qué sirve |
+|---|---|
+| `parar.sh` | Parada por software: publica ceros en `/cmd_vel` (u otro tópico) durante unos segundos. No sustituye el interruptor físico |
+| `../../carrito/nodos/camara_usb_node.py` | Publica la cámara USB como `/camera/image_raw` si el robot no tiene ya un nodo de imagen. Solo sus funciones puras están probadas; el nodo, nunca con ROS 2 real |

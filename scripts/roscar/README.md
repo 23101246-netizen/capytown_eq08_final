@@ -79,3 +79,29 @@ Orden de trabajo completo, con criterios para pasar de una etapa a otra: [`docs/
 |---|---|
 | `parar.sh` | Parada por software: publica ceros en `/cmd_vel` (u otro tópico) durante unos segundos. No sustituye el interruptor físico |
 | `../../carrito/nodos/camara_usb_node.py` | Publica la cámara USB como `/camera/image_raw` si el robot no tiene ya un nodo de imagen. Solo sus funciones puras están probadas; el nodo, nunca con ROS 2 real |
+
+## Cuadrado de 2 × 2 m con una sola terminal (v0.5)
+
+Para probar en el robot cómo avanza y gira, antes de la misión completa. Se corre desde el **escritorio del robot**
+(host del Pi, fuera del contenedor), en la carpeta donde se descomprimió el repositorio:
+
+```bash
+cd ~/capytown_eq08_final-main
+bash scripts/roscar/cuadrado_una_terminal.sh                   # nuestro cuadrado, lazo cerrado, 2 m
+bash scripts/roscar/cuadrado_una_terminal.sh --lados 1 --lado 1.0   # solo una recta de 1 m y un giro
+bash scripts/roscar/cuadrado_una_terminal.sh --modo abierto    # lazo abierto, para comparar
+bash scripts/roscar/cuadrado_una_terminal.sh docente giro90    # nodo del docente (RC-1): giro de 90°
+bash scripts/roscar/cuadrado_una_terminal.sh docente           # nodo del docente: cuadrado
+```
+
+| Archivo | Qué hace |
+|---|---|
+| `cuadrado_una_terminal.sh` | Copia el repositorio al contenedor `ros2_dev`, arranca el bringup si no está (con `wheel_params_g8.yaml` si el robot se llama `roscar4`), espera `/odom`, comprueba que haya un solo `odom_corrector` y nadie más en `/cmd_vel`, corre el cuadrado y al salir publica ceros. Los CSV quedan en `~/resultados_cuadrado/` del Pi |
+| `cuadrado.py` | Nuestro cuadrado. **Cerrado:** en las rectas sigue la línea entre las esquinas ideales (calculadas una vez desde la pose inicial) y en los giros lleva el rumbo con un PID que no se queda pegado a 2-3° (mínimo de 0.07 rad/s). **Abierto:** por tiempo, con `cd` y `ca`. Límites del reto (0.20 m/s, 0.80 rad/s), pide MOVER, frena si `/odom` se calla > 0.5 s y aborta a los 3 s. `--simular` y `--solo-calculo` sin ROS |
+| nodo del docente | `cuadrado_controller.py` y `core_cuadrado.py` del RC-1. **No están en el repositorio:** se ponen en una carpeta `cuadrado_rc1/` junto al repositorio o en `~/cuadrado_rc1/`. Se corre con las ganancias del ROSCar 4 del RC-1 y `max_angular` 0.8 |
+
+Ganancias por defecto (las del ROSCar 4 en el RC-1): recta `kp` 3, `ki` 0, `kd` 8; giro `kp` 1.0, `ki` 0.2, `kd` 0.6.
+El giro con `kp` 1.0 y `kd` 0.6 se probó en el robot real (13-nov-2026, 91° con transportador). `kd` 8 y `ki_yaw` 0.2
+salen del análisis del RC-1: **nunca se probaron en el robot**. En simulación (con retardo de `/odom` de hasta
+0.65 s, zona muerta y sesgo de motores) el cuadrado cerrado termina siempre con cierre ≤ 3 cm; la simulación **no**
+tiene patinaje en las esquinas, que en el RC-1 dominó el error real: medir siempre con cinta y transportador.

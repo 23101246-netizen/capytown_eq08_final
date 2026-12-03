@@ -11,7 +11,11 @@ from unittest import mock
 RAIZ = Path(__file__).resolve().parents[2]  # raíz del repositorio
 sys.path.insert(0, str(RAIZ))
 try:
+    import cv2
     import numpy as np
+    if hasattr(cv2, 'aruco') and not hasattr(cv2.aruco, 'generateImageMarker'):
+        # OpenCV < 4.7 (Ubuntu 22.04): el render sintético del docente usa el nombre nuevo; solo para estas pruebas
+        cv2.aruco.generateImageMarker = cv2.aruco.drawMarker
     from simulacion import apriltag_sintetico as s
     from vision import detector_aruco as da
     from vision import herramienta as hv

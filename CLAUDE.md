@@ -63,7 +63,7 @@ pip install -r requirements-dev.txt -r requirements-vision.txt
 bash scripts/ejecutar_pruebas.sh
 ```
 
-Estado al 2-dic-2026: 930 pruebas pasan (Python 3.13). Todo en simulación o con un sustituto de `rclpy`:
+Estado al 3-dic-2026: 980 pruebas pasan (Python 3.13); `estacion/` y `scripts/jetcobot/` también en Python 3.8. Todo en simulación o con un sustituto de `rclpy`:
 **ninguna prueba con los robots reales**. La Jetson usa Python 3.8.
 
 ## Problemas abiertos
@@ -71,8 +71,8 @@ Estado al 2-dic-2026: 930 pruebas pasan (Python 3.13). Todo en simulación o con
 | # | Problema | Dueño |
 |---|---|---|
 | 1 | Evidencia: faltan `sensores`, `vueltas`, `intervenciones`, `mensajes` CSV; `evidencia/evidencia.yaml` solo exige el de pit | Sebas |
-| 2 | Enlace perdido: `carrito/config/mision.yaml` tiene `enlace_max_s: 2.0` y el validador acepta hasta 30 s; la regla es 1.5 s | Sebas |
-| 3 | Tiempo del pit: con duraciones de ejemplo E2/E3 tardan 15.4 s y el límite es 10 s | Jorge |
+| 2 | ~~Enlace perdido a 1.5 s~~ **Resuelto** en PR #5. Falta medir en el laboratorio si la red real provoca paradas falsas | Sebas |
+| 3 | Tiempo del pit: con duraciones de ejemplo E2/E3 tardan 15.0 s (13.6 s con atajos) y el tope del brazo es 8 s. Hace falta ≤ 0.53 s por movimiento: medir con `scripts/jetcobot/laboratorio.py medir` | Jorge |
 | 4 | Estación sin brazo real: poses en `null`, `puerto.py` supuesto, falta adaptador `pymycobot` | Jorge |
 | 5 | Carpetas duplicadas `*_v01` y documentos borrados que el README aún enlaza (hay copia en un zip local) | Sebas (las de jetcobot: Jorge) |
 | 6 | Entregables: informe de 2 páginas, predicción firmada, `deploy.sh`, tag `v1.0-final`, documento de odometría visual | Sebas / Jorge (`deploy.sh`) |

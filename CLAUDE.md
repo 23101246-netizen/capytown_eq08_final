@@ -10,7 +10,7 @@ Este repositorio (`23101246-netizen/capytown_eq08_final`) es el de entrega.
 
 | Integrante | Parte | Carpetas de las que es dueño |
 |---|---|---|
-| **Jorge Rivera** (`23101246-netizen`, cuenta 1) | Estación JetCobot e integración (une ramas y corre todas las pruebas) | `estacion/`, `scripts/jetcobot/`, `scripts/jetcobot_v01/`, `tests/estacion/`, `tests/jetcobot/`, `tests/jetcobot_v01/` |
+| **Jorge Rivera** (`23101246-netizen`, cuenta 1) | Estación JetCobot e integración (une ramas y corre todas las pruebas) | `estacion/`, `scripts/jetcobot/`, `tests/estacion/`, `tests/jetcobot/` |
 | **Sebastián Escobar** (`Sebastian26-rser`, cuenta 2) | Carrito, evidencia, tablero, documentación e informe | `carrito/`, `evidencia/`, `tablero/`, `docs/`, `README.md`, `simulacion/`, `vision/`, `integracion/`, `scripts/roscar*/`, `scripts/camara/`, `scripts/ejecutar_pruebas.sh` y sus `tests/` |
 | Compartido (avisar antes de tocar) | | `comun/`, `geometria_dock/`, `CLAUDE.md`, `.gitignore`, `requirements-*.txt` |
 | **Nadie** | | `vendor/` (copia del docente, sin modificar) |
@@ -74,7 +74,7 @@ Estado al 3-dic-2026: 980 pruebas pasan (Python 3.13); `estacion/` y `scripts/je
 | 2 | ~~Enlace perdido a 1.5 s~~ **Resuelto** en PR #5. Falta medir en el laboratorio si la red real provoca paradas falsas | Sebas |
 | 3 | Tiempo del pit: con duraciones de ejemplo E2/E3 tardan 15.0 s (13.6 s con atajos) y el tope del brazo es 8 s. Hace falta ≤ 0.53 s por movimiento: medir con `scripts/jetcobot/laboratorio.py medir` | Jorge |
 | 4 | Estación sin brazo real: poses en `null`, `puerto.py` supuesto, falta adaptador `pymycobot` | Jorge |
-| 5 | Carpetas duplicadas `*_v01` y documentos borrados que el README aún enlaza (hay copia en un zip local) | Sebas (las de jetcobot: Jorge) |
+| 5 | Carpeta duplicada `scripts/roscar_v01` (las de jetcobot ya se borraron) y documentos borrados que el README aún enlaza (hay copia en un zip local) | Sebas |
 | 6 | Entregables: informe de 2 páginas, predicción firmada, `deploy.sh`, tag `v1.0-final`, documento de odometría visual | Sebas / Jorge (`deploy.sh`) |
 
 ## Preguntas al docente

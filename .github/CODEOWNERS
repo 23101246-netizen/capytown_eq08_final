@@ -7,10 +7,8 @@
 # Jorge Rivera: estación JetCobot
 /estacion/              @23101246-netizen
 /scripts/jetcobot/      @23101246-netizen
-/scripts/jetcobot_v01/  @23101246-netizen
 /tests/estacion/        @23101246-netizen
 /tests/jetcobot/        @23101246-netizen
-/tests/jetcobot_v01/    @23101246-netizen
 
 # Sebastián Escobar: carrito, evidencia, tablero y documentación
 /carrito/               @Sebastian26-rser

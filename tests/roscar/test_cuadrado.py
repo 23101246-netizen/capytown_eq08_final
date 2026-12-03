@@ -96,10 +96,10 @@ class TestCuadrado(unittest.TestCase):
             self.assertEqual(c.estado, 'FIN')
             self.assertLess(peor, tope, linea)
 
-    # Verifica: las ganancias por defecto son las ajustadas el 3-dic (kp 1, kd 4)
+    # Verifica: las ganancias por defecto son las ajustadas el 3-dic (kp 1, ki 0.1, kd 4)
     def test_ganancias_por_defecto(self):
         p = cu.Parametros()
-        self.assertEqual((p.kp, p.ki, p.kd), (1.0, 0.0, 4.0))
+        self.assertEqual((p.kp, p.ki, p.kd), (1.0, 0.1, 4.0))
 
     # Verifica: lecturas inválidas dan orden cero
     def test_lectura_invalida(self):

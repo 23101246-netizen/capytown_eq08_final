@@ -47,7 +47,7 @@ class Parametros:
     w_max: float = 0.80        # rad/s, tope del control
     # Recta: error lateral d (m), positivo si el robot está a la izquierda de la línea
     kp: float = 1.0            # 3-dic en el ROSCar 4: con kp 3 / kd 8 (RC-1) el rumbo oscilaba ±10° y crecía,
-    ki: float = 0.0            # porque el robot reacciona con ~1 s de retardo. kp 1 / kd 4 lo amortigua
+    ki: float = 0.1            # porque el robot reacciona con ~1 s de retardo. kp 1 / kd 4 lo amortigua; ki 0.1 quita la deriva propia hacia la izquierda
     kd: float = 4.0            # actúa sobre d' = v·sin(error de rumbo)
     # Giro: error de rumbo (rad)
     kp_yaw: float = 1.0        # RC-1: con 10 el robot real oscilaba ±15-20°

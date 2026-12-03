@@ -74,6 +74,28 @@ class TestCuadrado(unittest.TestCase):
         self.assertIn('GIRO_SIN_TERMINAR', c.motivo)
         self.assertLess(r.t, 40)
 
+    # Verifica: con patinaje en las esquinas el robot se mete hacia el centro, y escala_giro lo corrige
+    def test_escala_giro_corrige_patinaje(self):
+        def cierre(**kw):
+            c, r = cu.simular(cu.Parametros(**kw), cu.RobotSimulado(retardo_s=0.5, patinaje_giro=1.03))
+            self.assertEqual(c.estado, 'FIN')
+            return c.cierre(r.x, r.y, r.yaw)[0]
+        self.assertGreater(cierre(), 0.15)  # sin corregir: más de 15 cm (lo que se vio el 3-dic)
+        self.assertLess(cierre(escala_giro=1.03), 0.05)
+
+    # Verifica: con la línea desde donde quedó el robot no hay curva en S al empezar cada lado
+    def test_linea_desde_inicio_sin_s(self):
+        for linea, tope in (('inicio', 0.005), ('ideal', 0.05)):
+            c, r = cu.Cuadrado(cu.Parametros(linea=linea)), cu.RobotSimulado(retardo_s=0.5)
+            odom, peor = r.paso(0, 0, 0.05), 0.0
+            while not c.terminado and r.t < 400:
+                v, w, i = c.paso(*odom, 0.05)
+                odom = r.paso(v, w, 0.05)
+                if i.estado == 'AVANZA' and i.lado > 0:
+                    peor = max(peor, abs(i.e_lat))
+            self.assertEqual(c.estado, 'FIN')
+            self.assertLess(peor, tope, linea)
+
     # Verifica: lecturas inválidas dan orden cero
     def test_lectura_invalida(self):
         c = cu.Cuadrado(cu.Parametros())
@@ -82,7 +104,8 @@ class TestCuadrado(unittest.TestCase):
 
     # Verifica: parámetros fuera del reto se rechazan
     def test_parametros_invalidos(self):
-        for kw in ({'v': 0.25}, {'w_max': 1.0}, {'modo': 'x'}, {'sentido': 0}, {'lado_m': 5}, {'cd': 2.0}, {'kp': -1}):
+        for kw in ({'v': 0.25}, {'w_max': 1.0}, {'modo': 'x'}, {'sentido': 0}, {'lado_m': 5}, {'cd': 2.0}, {'kp': -1},
+                   {'linea': 'x'}, {'escala_giro': 1.5}, {'w_lat_max': 0}, {'anticipo_m': 0.2}):
             with self.assertRaises(ValueError, msg=kw):
                 cu.Parametros(**kw).validar()
 

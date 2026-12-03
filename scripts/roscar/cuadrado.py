@@ -62,6 +62,12 @@ class Parametros:
     frenado_m: float = 0.15    # en los últimos metros baja la velocidad
     v_min: float = 0.04        # velocidad mínima al frenar
     pausa_s: float = 0.5       # ceros entre tramos (/odom llega con retardo)
+    linea: str = 'inicio'      # inicio: cada lado parte de donde quedó el robot (como el nodo del RC-1)
+                               # ideal: cada lado pasa por la esquina ideal (corrige con una curva en S al empezar)
+    w_lat_max: float = 0.25    # rad/s, tope de la corrección lateral (evita la S fuerte si arranca desplazado)
+    anticipo_m: float = 0.01   # termina el lado un poco antes: /odom llega con retardo y el robot se pasa
+    escala_giro: float = 1.0   # giro real / giro según /odom en las esquinas (> 1 si el robot gira de más y
+                               # se mete hacia el centro). Se mide con el transportador; 1.0 = sin corrección
     cd: float = 1.0            # escala de distancia real/comandada (lazo abierto)
     ca: float = 1.0            # escala de giro real/comandado (lazo abierto)
 
@@ -81,6 +87,12 @@ class Parametros:
             raise ValueError(f'w_max debe estar en (0, {W_MAX_RETO}] rad/s, w_giro en (0, w_max] y w_min en [0, w_max)')
         if not (0.5 <= self.cd <= 1.5 and 0.5 <= self.ca <= 1.5):
             raise ValueError('cd y ca deben estar entre 0.5 y 1.5')
+        if self.linea not in ('inicio', 'ideal'):
+            raise ValueError('linea debe ser inicio o ideal')
+        if not 0.8 <= self.escala_giro <= 1.2:
+            raise ValueError('escala_giro debe estar entre 0.8 y 1.2')
+        if not 0 < self.w_lat_max <= self.w_max or not 0 <= self.anticipo_m <= 0.05:
+            raise ValueError('w_lat_max debe estar en (0, w_max] y anticipo_m entre 0 y 0.05 m')
         for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'i_lim', 'frenado_m', 'pausa_s', 'asentar_s'):
             v = getattr(self, n)
             if not math.isfinite(v) or v < 0:
@@ -110,6 +122,7 @@ class Cuadrado:
         self.siguiente = None  # estado tras la pausa
         self.motivo = ''
         self.giros_tarde = 0
+        self.origen = None  # (x, y) donde empezó el lado actual
 
     # True al terminar (bien o mal)
     @property
@@ -120,7 +133,8 @@ class Cuadrado:
     def _empezar(self, x, y, yaw):
         p = self.p
         self.inicio = (x, y, yaw)
-        self.rumbos = [envolver(yaw + i * p.sentido * math.pi / 2) for i in range(p.lados + 1)]
+        paso_giro = p.sentido * (math.pi / 2) / p.escala_giro  # lo que /odom debe girar para 90° reales
+        self.rumbos = [envolver(yaw + i * paso_giro) for i in range(p.lados + 1)]
         self.esquinas = [(x, y)]
         for i in range(p.lados):
             cx, cy = self.esquinas[-1]
@@ -130,6 +144,8 @@ class Cuadrado:
     # Cambia de estado y reinicia lo que corresponde
     def _cambiar(self, estado):
         self.estado, self.t_estado = estado, 0.0
+        if estado == 'AVANZA':
+            self.origen = None  # se fija con la primera lectura del lado
         self.i_lat = self.i_yaw = 0.0
         self.dentro_s = 0.0
 
@@ -140,7 +156,7 @@ class Cuadrado:
 
     # Error lateral (m) y avance (m) respecto de la línea del lado actual
     def _linea(self, x, y):
-        cx, cy = self.esquinas[self.lado]
+        cx, cy = self.esquinas[self.lado] if self.p.linea == 'ideal' else self.origen
         r = self.rumbos[self.lado]
         dx, dy = x - cx, y - cy
         return -math.sin(r) * dx + math.cos(r) * dy, math.cos(r) * dx + math.sin(r) * dy
@@ -167,22 +183,37 @@ class Cuadrado:
     # Recta del lado actual
     def _avanzar(self, x, y, yaw, dt):
         p = self.p
+        if self.origen is None:
+            self.origen = (x, y)
         d, s = self._linea(x, y)
         e_rumbo = envolver(yaw - self.rumbos[self.lado])
         if p.modo == 'abierto':
             hecho = self.t_estado >= p.lado_m / (p.cd * p.v)
             v, w = p.v, 0.0
         else:
-            falta = p.lado_m - s
-            hecho = falta <= 0.005
+            falta = self._largo() - s
+            hecho = falta <= max(p.anticipo_m, 0.005)
             v = p.v if falta > p.frenado_m else max(p.v_min, p.v * falta / p.frenado_m)
             self.i_lat = limitar(self.i_lat + d * dt, -p.i_lim, p.i_lim)
-            w = -(p.kp * d + p.ki * self.i_lat + p.kd * v * math.sin(e_rumbo))
+            lateral = limitar(p.kp * d + p.ki * self.i_lat, -p.w_lat_max, p.w_lat_max)
+            w = -(lateral + p.kd * v * math.sin(e_rumbo))
             w = limitar(w, -p.w_max, p.w_max)
         if hecho:
             self._pausar('GIRA')
             return 0.0, 0.0, Info('AVANZA', self.lado, d, e_rumbo)
         return v, w, Info('AVANZA', self.lado, d, e_rumbo)
+
+    # Cuánto avanzar en el lado actual, medido desde su línea: hasta la esquina ideal siguiente (así el error de
+    # avance no se acumula), salvo que eso se aleje mucho del largo pedido
+    def _largo(self):
+        p = self.p
+        if p.linea == 'ideal':
+            return p.lado_m
+        ex, ey = self.esquinas[self.lado + 1]
+        ox, oy = self.origen
+        r = self.rumbos[self.lado]
+        s = math.cos(r) * (ex - ox) + math.sin(r) * (ey - oy)
+        return s if 0.8 * p.lado_m <= s <= 1.2 * p.lado_m else p.lado_m
 
     # Giro hacia el rumbo del lado siguiente
     def _girar(self, yaw, w_med, dt):
@@ -247,6 +278,11 @@ def argumentos(argv=None):
     a.add_argument('--w-max', type=float, default=d.w_max, help=f'rad/s (máx. {W_MAX_RETO})')
     for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'w_min', 'cd', 'ca'):
         a.add_argument('--' + n.replace('_', '-'), type=float, default=getattr(d, n))
+    a.add_argument('--linea', choices=['inicio', 'ideal'], default=d.linea,
+                   help='inicio: cada lado parte de donde quedó el robot; ideal: pasa por la esquina ideal')
+    a.add_argument('--escala-giro', type=float, default=d.escala_giro,
+                   help='giro real/giro de /odom en las esquinas (transportador); > 1 si se mete hacia el centro')
+    a.add_argument('--w-lat-max', type=float, default=d.w_lat_max, help='rad/s, tope de la corrección lateral')
     a.add_argument('--csv', type=Path, default=None, help='por defecto experimentos/cuadrado/cuadrado_<modo>_<hora>.csv')
     a.add_argument('--topic-cmd', default='/cmd_vel')
     a.add_argument('--topic-odom', default='/odom')
@@ -256,7 +292,8 @@ def argumentos(argv=None):
     p = Parametros(modo=o.modo, lado_m=o.lado, lados=o.lados, sentido=1 if o.sentido == 'izquierda' else -1,
                    v=o.velocidad, w_max=o.w_max, w_giro=min(d.w_giro, o.w_max), kp=o.kp, ki=o.ki, kd=o.kd,
                    kp_yaw=o.kp_yaw, ki_yaw=o.ki_yaw, kd_yaw=o.kd_yaw, w_min=o.w_min, cd=o.cd, ca=o.ca,
-                   v_min=min(d.v_min, o.velocidad))
+                   v_min=min(d.v_min, o.velocidad), linea=o.linea, escala_giro=o.escala_giro,
+                   w_lat_max=min(o.w_lat_max, o.w_max))
     try:
         p.validar()
     except ValueError as e:
@@ -272,15 +309,17 @@ def plan(p):
     t = p.lados * (p.lado_m / p.v + math.pi / 2 / min(p.w_giro, p.w_max) + 2 * p.pausa_s)
     return (f'Cuadrado {p.modo}: {p.lados} lados de {p.lado_m:.2f} m, gira a la {lado}, v={p.v:.2f} m/s, '
             f'w_max={p.w_max:.2f} rad/s. Recta kp={p.kp} ki={p.ki} kd={p.kd}; giro kp={p.kp_yaw} ki={p.ki_yaw} '
-            f'kd={p.kd_yaw}. Duración aproximada {t:.0f} s. Espacio libre: {p.lado_m + 0.5:.1f} x {p.lado_m + 0.5:.1f} m '
+            f'kd={p.kd_yaw}; línea desde {p.linea}, escala de giro {p.escala_giro}. Duración aproximada {t:.0f} s. Espacio libre: {p.lado_m + 0.5:.1f} x {p.lado_m + 0.5:.1f} m '
             f'hacia adelante y a la {lado}.')
 
 
 # Robot simulado: unicycle con retardo de órdenes, zona muerta y /odom a 11 Hz (para --simular y las pruebas)
 class RobotSimulado:
     # Crea el robot en el origen
-    def __init__(self, retardo_s=0.3, zona_muerta_w=0.04, periodo_odom_s=1 / 11, sesgo_w=0.0):
-        self.x = self.y = self.yaw = 0.0
+    def __init__(self, retardo_s=0.3, zona_muerta_w=0.04, periodo_odom_s=1 / 11, sesgo_w=0.0, patinaje_giro=1.0):
+        self.x = self.y = self.yaw = 0.0  # pose real
+        self.xo = self.yo = self.yawo = 0.0  # pose según /odom (no ve el patinaje)
+        self.patinaje_giro = patinaje_giro  # giro real / giro de /odom cuando gira en el sitio
         self.v = self.w = 0.0
         self.cola, self.t, self.retardo_s = [], 0.0, retardo_s
         self.zona_muerta_w, self.sesgo_w = zona_muerta_w, sesgo_w
@@ -294,11 +333,14 @@ class RobotSimulado:
         while self.cola and self.cola[0][0] <= self.t:
             _, self.v, self.w = self.cola.pop(0)
         w_real = 0.0 if abs(self.w) < self.zona_muerta_w and self.v == 0 else self.w + (self.sesgo_w if self.v else 0)
-        self.yaw = envolver(self.yaw + w_real * dt)
+        self.yaw = envolver(self.yaw + w_real * (self.patinaje_giro if self.v == 0 else 1.0) * dt)
         self.x += self.v * math.cos(self.yaw) * dt
         self.y += self.v * math.sin(self.yaw) * dt
+        self.yawo = envolver(self.yawo + w_real * dt)
+        self.xo += self.v * math.cos(self.yawo) * dt
+        self.yo += self.v * math.sin(self.yawo) * dt
         if self.t - self.t_odom >= self.periodo_odom_s:
-            self.t_odom, self.odom = self.t, (self.x, self.y, self.yaw, self.v, w_real)
+            self.t_odom, self.odom = self.t, (self.xo, self.yo, self.yawo, self.v, w_real)
         return self.odom
 
 

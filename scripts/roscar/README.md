@@ -100,6 +100,13 @@ bash scripts/roscar/cuadrado_una_terminal.sh docente           # nodo del docent
 | `cuadrado.py` | Nuestro cuadrado. **Cerrado:** en las rectas sigue la línea entre las esquinas ideales (calculadas una vez desde la pose inicial) y en los giros lleva el rumbo con un PID que no se queda pegado a 2-3° (mínimo de 0.07 rad/s). **Abierto:** por tiempo, con `cd` y `ca`. Límites del reto (0.20 m/s, 0.80 rad/s), pide MOVER, frena si `/odom` se calla > 0.5 s y aborta a los 3 s. `--simular` y `--solo-calculo` sin ROS |
 | nodo del docente | `cuadrado_controller.py` y `core_cuadrado.py` del RC-1. **No están en el repositorio:** se ponen en una carpeta `cuadrado_rc1/` junto al repositorio o en `~/cuadrado_rc1/`. Se corre con las ganancias del ROSCar 4 del RC-1 y `max_angular` 0.8 |
 
+**v0.6 (3-dic, tras la primera prueba en el robot):** cada lado parte de donde quedó el robot con el rumbo ideal
+(`--linea inicio`, como el nodo del RC-1), con el final anclado a la esquina ideal y la corrección lateral limitada
+(`--w-lat-max`), para quitar la curva en S al empezar cada lado. `--escala-giro` corrige el patinaje en las esquinas
+(el robot gira más de lo que dice `/odom` y se mete hacia el centro): se calcula con el ángulo final del cuadrado,
+`escala = (360 + grados de más medidos con transportador) / 360`. En simulación, 3 % de patinaje deja el cuadrado a
+26 cm y 12° de la cruz; con `--escala-giro 1.03`, a 2 cm.
+
 Ganancias por defecto (las del ROSCar 4 en el RC-1): recta `kp` 3, `ki` 0, `kd` 8; giro `kp` 1.0, `ki` 0.2, `kd` 0.6.
 El giro con `kp` 1.0 y `kd` 0.6 se probó en el robot real (13-nov-2026, 91° con transportador). `kd` 8 y `ki_yaw` 0.2
 salen del análisis del RC-1: **nunca se probaron en el robot**. En simulación (con retardo de `/odom` de hasta

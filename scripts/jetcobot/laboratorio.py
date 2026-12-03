@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Herramienta del día de laboratorio con el JetCobot. La corre UNA PERSONA junto al brazo; Claude nunca la ejecuta.
+# Herramienta del día de laboratorio con el JetCobot. La corre UNA PERSONA junto al brazo, nunca a distancia.
 #
 #   leer-pose  lee get_coords (no mueve) y la deja lista para pegar en poses_rolN.yaml
 #   soltar     suelta el torque para mover el brazo a mano (¡sujetarlo antes!)

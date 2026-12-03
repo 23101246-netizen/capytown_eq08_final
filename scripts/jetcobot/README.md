@@ -1,7 +1,7 @@
 # JetCobot — herramientas del día de laboratorio
 
-Scripts para trabajar con el brazo en el laboratorio. Los corre **una persona junto al brazo**; Claude nunca
-ejecuta nada que lo mueva. Ninguno es parte de `app_equipo` ni se despliega en la carrera: en la carrera el brazo
+Scripts para trabajar con el brazo en el laboratorio. Los corre **una persona junto al brazo**, nunca a distancia.
+Ninguno es parte de `app_equipo` ni se despliega en la carrera: en la carrera el brazo
 lo maneja el `supervisor_estacion` del curso.
 
 | Script | ¿Mueve el brazo? | Qué hace |

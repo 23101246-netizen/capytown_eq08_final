@@ -107,6 +107,13 @@ bash scripts/roscar/cuadrado_una_terminal.sh docente           # nodo del docent
 `escala = (360 + grados de más medidos con transportador) / 360`. En simulación, 3 % de patinaje deja el cuadrado a
 26 cm y 12° de la cruz; con `--escala-giro 1.03`, a 2 cm.
 
+**v0.7 (3-dic):** `--yaw imu` toma el rumbo del giroscopio (`/imu`) y la posición del avance de `/odom`. El giroscopio
+mide lo que gira el cuerpo del robot, así que corrige el patinaje aunque sea distinto en cada esquina (en el robot, con
+`--escala-giro 1.059` fijo, una esquina se pasaba y otra se quedaba corta). Calibra el sesgo del giroscopio durante la
+cuenta atrás (robot quieto), se detiene si el giroscopio gira al revés que `/odom` (`--imu-signo -1`) o si mide una
+escala absurda (¿grados por segundo?), y al final imprime la escala de giro medida en las esquinas. En simulación,
+con patinaje de 6/0/5/1 % en las esquinas, cierra el cuadrado de 80 cm a 1.8 cm y 0.9°. **Sin probar en el robot.**
+
 Ganancias por defecto (las del ROSCar 4 en el RC-1): recta `kp` 3, `ki` 0, `kd` 8; giro `kp` 1.0, `ki` 0.2, `kd` 0.6.
 El giro con `kp` 1.0 y `kd` 0.6 se probó en el robot real (13-nov-2026, 91° con transportador). `kd` 8 y `ki_yaw` 0.2
 salen del análisis del RC-1: **nunca se probaron en el robot**. En simulación (con retardo de `/odom` de hasta

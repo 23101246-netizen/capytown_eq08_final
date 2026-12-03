@@ -261,6 +261,80 @@ class Cuadrado:
         return math.hypot(x - x0, y - y0), envolver(yaw - yaw0)
 
 
+# Rumbo desde el giroscopio (/imu) y posición con el avance de /odom: el giroscopio mide lo que gira el cuerpo del
+# robot, así que no le afecta el patinaje de las ruedas en las esquinas (que /odom no ve).
+class FusionImu:
+    # signo: +1 si angular_velocity.z positivo es giro a la izquierda (convención REP-103)
+    def __init__(self, signo=1):
+        if signo not in (1, -1):
+            raise ValueError('signo debe ser 1 o -1')
+        self.signo, self.muestras, self.sesgo = signo, [], None
+        self.x = self.y = self.yaw = None
+        self.wz = 0.0  # rad/s corregido, último
+        self.previo = None  # última lectura de /odom usada
+        self.giro_imu = self.giro_odom = 0.0  # giro acumulado en los giros en el sitio (rad)
+        self.desacuerdo = 0  # votos de signo contrario entre /imu y /odom
+        self.girando = False  # el control está en un giro en el sitio
+
+    # Muestra con el robot quieto, para estimar el sesgo del giroscopio
+    def calibrar(self, wz):
+        if math.isfinite(wz):
+            self.muestras.append(wz)
+
+    # Empieza desde la pose de /odom (x, y, yaw, v, w)
+    def iniciar(self, odom):
+        if len(self.muestras) < 10:
+            raise ValueError(f'pocas lecturas de /imu con el robot quieto ({len(self.muestras)}; hacen falta 10)')
+        self.sesgo = sum(self.muestras) / len(self.muestras)
+        self.x, self.y, self.yaw = odom[:3]
+        self.previo = odom
+
+    # Integra una lectura del giroscopio
+    def imu(self, wz, dt):
+        if self.sesgo is None or not math.isfinite(wz) or not 0 < dt < 1.0:
+            return
+        self.wz = self.signo * (wz - self.sesgo)
+        self.yaw = envolver(self.yaw + self.wz * dt)
+        if self.girando:
+            self.giro_imu += abs(self.wz) * dt
+
+    # Integra una lectura de /odom: el avance se toma de /odom y la dirección del giroscopio
+    def odom(self, o):
+        x, y, yaw_o, v, w = o
+        px, py, pyaw = self.previo[:3]
+        ds = math.hypot(x - px, y - py)
+        if ds > 0 and math.cos(math.atan2(y - py, x - px) - pyaw) < 0:
+            ds = -ds  # marcha atrás
+        self.x += ds * math.cos(self.yaw)
+        self.y += ds * math.sin(self.yaw)
+        if self.girando:
+            self.giro_odom += abs(envolver(yaw_o - pyaw))
+        if abs(v) < 0.01 and abs(w) > 0.2:  # girando en el sitio: ¿giran hacia el mismo lado?
+            if abs(self.wz) > 0.1:
+                self.desacuerdo += 1 if w * self.wz < 0 else -1
+                self.desacuerdo = max(self.desacuerdo, -20)
+        self.previo = o
+        return self.pose(v)
+
+    # Indica si el control está girando en el sitio (para comparar el giro de /imu y de /odom)
+    def marcar_giro(self, girando):
+        self.girando = bool(girando)
+
+    # Pose para el control: (x, y, yaw, v, w)
+    def pose(self, v=0.0):
+        return self.x, self.y, self.yaw, v, self.wz
+
+    # True si el giroscopio parece girar al revés que /odom
+    @property
+    def signo_dudoso(self):
+        return self.desacuerdo >= 10
+
+    # Giro real (giroscopio) / giro según /odom en las esquinas: es el --escala-giro medido
+    @property
+    def escala_medida(self):
+        return self.giro_imu / self.giro_odom if self.giro_odom > math.radians(30) else None
+
+
 # Yaw de un cuaternión
 def yaw_de(q):
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
@@ -283,6 +357,11 @@ def argumentos(argv=None):
     a.add_argument('--escala-giro', type=float, default=d.escala_giro,
                    help='giro real/giro de /odom en las esquinas (transportador); > 1 si se mete hacia el centro')
     a.add_argument('--w-lat-max', type=float, default=d.w_lat_max, help='rad/s, tope de la corrección lateral')
+    a.add_argument('--yaw', choices=['odom', 'imu'], default='odom',
+                   help='imu: el rumbo sale del giroscopio (no le afecta el patinaje); usar con --escala-giro 1.0')
+    a.add_argument('--topic-imu', default='/imu')
+    a.add_argument('--imu-signo', type=int, choices=[1, -1], default=1,
+                   help='-1 si el giroscopio del robot cuenta el giro a la izquierda como negativo')
     a.add_argument('--csv', type=Path, default=None, help='por defecto experimentos/cuadrado/cuadrado_<modo>_<hora>.csv')
     a.add_argument('--topic-cmd', default='/cmd_vel')
     a.add_argument('--topic-odom', default='/odom')
@@ -316,10 +395,14 @@ def plan(p):
 # Robot simulado: unicycle con retardo de órdenes, zona muerta y /odom a 11 Hz (para --simular y las pruebas)
 class RobotSimulado:
     # Crea el robot en el origen
-    def __init__(self, retardo_s=0.3, zona_muerta_w=0.04, periodo_odom_s=1 / 11, sesgo_w=0.0, patinaje_giro=1.0):
+    def __init__(self, retardo_s=0.3, zona_muerta_w=0.04, periodo_odom_s=1 / 11, sesgo_w=0.0, patinaje_giro=1.0,
+                 sesgo_imu=0.0):
         self.x = self.y = self.yaw = 0.0  # pose real
         self.xo = self.yo = self.yawo = 0.0  # pose según /odom (no ve el patinaje)
-        self.patinaje_giro = patinaje_giro  # giro real / giro de /odom cuando gira en el sitio
+        # giro real / giro de /odom cuando gira en el sitio; una lista da un valor distinto a cada esquina
+        self.patinajes = list(patinaje_giro) if isinstance(patinaje_giro, (list, tuple)) else [patinaje_giro]
+        self.esquina, self.girando_antes = -1, False
+        self.sesgo_imu, self.wz_imu = sesgo_imu, sesgo_imu  # giroscopio: giro real del cuerpo + sesgo
         self.v = self.w = 0.0
         self.cola, self.t, self.retardo_s = [], 0.0, retardo_s
         self.zona_muerta_w, self.sesgo_w = zona_muerta_w, sesgo_w
@@ -333,7 +416,14 @@ class RobotSimulado:
         while self.cola and self.cola[0][0] <= self.t:
             _, self.v, self.w = self.cola.pop(0)
         w_real = 0.0 if abs(self.w) < self.zona_muerta_w and self.v == 0 else self.w + (self.sesgo_w if self.v else 0)
-        self.yaw = envolver(self.yaw + w_real * (self.patinaje_giro if self.v == 0 else 1.0) * dt)
+        girando = self.v == 0 and w_real != 0
+        if girando and not self.girando_antes:
+            self.esquina += 1
+        self.girando_antes = girando
+        patinaje = self.patinajes[max(self.esquina, 0) % len(self.patinajes)] if girando else 1.0
+        w_cuerpo = w_real * patinaje
+        self.wz_imu = w_cuerpo + self.sesgo_imu
+        self.yaw = envolver(self.yaw + w_cuerpo * dt)
         self.x += self.v * math.cos(self.yaw) * dt
         self.y += self.v * math.sin(self.yaw) * dt
         self.yawo = envolver(self.yawo + w_real * dt)
@@ -345,11 +435,27 @@ class RobotSimulado:
 
 
 # Corre el cuadrado contra el robot simulado; devuelve (control, robot)
-def simular(p, robot=None, dt=0.05, t_max=400.0):
+def simular(p, robot=None, dt=0.05, t_max=400.0, usar_imu=False):
     c, r = Cuadrado(p), robot or RobotSimulado()
     odom = r.paso(0.0, 0.0, dt)
+    f = None
+    if usar_imu:
+        f = FusionImu()
+        for _ in range(int(1.0 / dt)):  # 1 s quieto para el sesgo del giroscopio
+            odom = r.paso(0.0, 0.0, dt)
+            f.calibrar(r.wz_imu)
+        f.iniciar(odom)
+        r.fusion = f
+    previo = None
     while not c.terminado and r.t < t_max:
-        v, w, _ = c.paso(*odom, dt)
+        if f is not None:
+            f.marcar_giro(c.estado == 'GIRA')
+            f.imu(r.wz_imu, dt)
+            entrada = f.odom(odom) if odom is not previo else f.pose(odom[3])
+            previo = odom
+        else:
+            entrada = odom
+        v, w, _ = c.paso(*entrada, dt)
         odom = r.paso(v, w, dt)
     for _ in range(int(1.0 / dt)):  # deja que se asiente tras FIN
         odom = r.paso(0.0, 0.0, dt)
@@ -363,6 +469,7 @@ def correr_ros(o, p):
     from rclpy.qos import qos_profile_sensor_data
     from geometry_msgs.msg import Twist
     from nav_msgs.msg import Odometry
+    from sensor_msgs.msg import Imu
     try:
         from rclpy.signals import SignalHandlerOptions
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)  # Ctrl+C no apaga ROS: así se pueden publicar ceros
@@ -371,7 +478,8 @@ def correr_ros(o, p):
 
     nodo = Node('cuadrado_eq08')
     pub = nodo.create_publisher(Twist, o.topic_cmd, 10)
-    estado = {'odom': None, 't_odom': None}
+    estado = {'odom': None, 't_odom': None, 'fusion': None, 't_imu': None, 'n_imu': 0}
+    fusion = FusionImu(o.imu_signo) if o.yaw == 'imu' else None
 
     # Guarda la última lectura de /odom
     def al_recibir(m):
@@ -379,8 +487,23 @@ def correr_ros(o, p):
         estado['odom'] = (m.pose.pose.position.x, m.pose.pose.position.y, yaw_de(q),
                           m.twist.twist.linear.x, m.twist.twist.angular.z)
         estado['t_odom'] = time.monotonic()
+        if fusion is not None and fusion.sesgo is not None:
+            estado['fusion'] = fusion.odom(estado['odom'])
+
+    # Giroscopio: calibra con el robot quieto y luego integra
+    def al_recibir_imu(m):
+        ahora = time.monotonic()
+        wz = m.angular_velocity.z
+        estado['n_imu'] += 1
+        if fusion.sesgo is None:
+            fusion.calibrar(wz)
+        elif estado['t_imu'] is not None:
+            fusion.imu(wz, ahora - estado['t_imu'])
+        estado['t_imu'] = ahora
 
     nodo.create_subscription(Odometry, o.topic_odom, al_recibir, qos_profile_sensor_data)
+    if fusion is not None:
+        nodo.create_subscription(Imu, o.topic_imu, al_recibir_imu, qos_profile_sensor_data)
 
     # Publica una orden
     def publicar(v, w):
@@ -398,7 +521,7 @@ def correr_ros(o, p):
     o.csv.parent.mkdir(parents=True, exist_ok=True)
     f = o.csv.open('w', newline='', encoding='utf-8')
     w_csv = csv.writer(f)
-    w_csv.writerow(['t', 'x', 'y', 'yaw_deg', 'v', 'w', 'e_lat_cm', 'e_yaw_deg', 'estado', 'lado'])
+    w_csv.writerow(['t', 'x', 'y', 'yaw_deg', 'v', 'w', 'e_lat_cm', 'e_yaw_deg', 'estado', 'lado', 'yaw_odom_deg'])
     codigo, periodo = 0, 0.05
     try:
         print('Esperando /odom...')
@@ -416,7 +539,17 @@ def correr_ros(o, p):
             return 1
         for n in (3, 2, 1):
             print(f'  {n}...')
-            time.sleep(1)
+            fin_cuenta = time.monotonic() + 1
+            while time.monotonic() < fin_cuenta:  # el robot está quieto: el giroscopio sigue calibrando
+                rclpy.spin_once(nodo, timeout_sec=0.05)
+        if fusion is not None:
+            try:
+                fusion.iniciar(estado['odom'])
+            except ValueError as e:
+                print(f'ERROR: --yaw imu: {e}. ¿Publica el robot {o.topic_imu}?', file=sys.stderr)
+                return 2
+            estado['fusion'] = fusion.pose()
+            print(f'Giroscopio listo: {estado["n_imu"]} lecturas, sesgo {math.degrees(fusion.sesgo):+.2f}°/s')
         t_ant = time.monotonic()
         while rclpy.ok() and not c.terminado:
             rclpy.spin_once(nodo, timeout_sec=0.0)
@@ -429,13 +562,27 @@ def correr_ros(o, p):
                 break
             if edad > 0.5:  # /odom atrasada: frenar sin avanzar el control
                 publicar(0.0, 0.0)
+            elif fusion is not None and fusion.signo_dudoso:
+                c.motivo = 'IMU_AL_REVES: el giroscopio gira al contrario que /odom; repetir con --imu-signo -1'
+                c.estado = 'ABORTADO'
+                break
+            elif fusion is not None and c.lado >= 1 and fusion.escala_medida is not None \
+                    and not 0.7 <= fusion.escala_medida <= 1.4:
+                c.motivo = (f'IMU_ESCALA_RARA: el giroscopio midió {fusion.escala_medida:.2f} veces el giro de /odom '
+                            '(¿/imu en grados por segundo?); seguir con --yaw odom')
+                c.estado = 'ABORTADO'
+                break
             else:
-                v, w, info = c.paso(*estado['odom'], dt)
+                if fusion is not None:
+                    fusion.marcar_giro(c.estado == 'GIRA')
+                entrada = estado['fusion'] if fusion is not None else estado['odom']
+                v, w, info = c.paso(*entrada, dt)
                 v, w = limitar(v, 0.0, V_MAX_RETO), limitar(w, -W_MAX_RETO, W_MAX_RETO)
                 publicar(v, w)
-                x, y, yaw = estado['odom'][:3]
+                x, y, yaw = entrada[:3]
                 w_csv.writerow([f'{c.t:.3f}', f'{x:.4f}', f'{y:.4f}', f'{math.degrees(yaw):.2f}', f'{v:.3f}', f'{w:.3f}',
-                                f'{info.e_lat * 100:.2f}', f'{math.degrees(info.e_yaw):.2f}', info.estado, info.lado])
+                                f'{info.e_lat * 100:.2f}', f'{math.degrees(info.e_yaw):.2f}', info.estado, info.lado,
+                                f'{math.degrees(estado["odom"][2]):.2f}'])
             time.sleep(max(0.0, periodo - (time.monotonic() - ahora)))
     except KeyboardInterrupt:
         c.motivo, codigo = 'CORTADO con Ctrl+C', 130
@@ -444,10 +591,14 @@ def correr_ros(o, p):
         f.close()
     for _ in range(20):  # recoge la última /odom antes de calcular el cierre
         rclpy.spin_once(nodo, timeout_sec=0.05)
-    cierre = c.cierre(*estado['odom'][:3]) if estado['odom'] else None
+    final = estado['fusion'] if fusion is not None and estado['fusion'] else estado['odom']
+    cierre = c.cierre(*final[:3]) if final else None
     if c.estado == 'FIN':
         print(f'FIN en {c.t:.1f} s. Cierre según /odom: {cierre[0] * 100:.1f} cm y {math.degrees(cierre[1]):.1f}°.'
               + (f' ({c.giros_tarde} giro(s) aceptados tarde)' if c.giros_tarde else ''))
+        if fusion is not None and fusion.escala_medida:
+            print(f'En las esquinas el giroscopio midió {fusion.escala_medida:.3f} veces lo que dice /odom '
+                  f'(es el --escala-giro de este piso para el modo odom).')
         print('Ahora MIDE con cinta la distancia de la cruz al centro del robot y el ángulo con el transportador.')
     else:
         print(f'DETENIDO: {c.motivo or c.estado}', file=sys.stderr)
@@ -461,7 +612,9 @@ def correr_ros(o, p):
 # Programa principal
 def main(argv=None):
     o, p = argumentos(argv)
-    print(plan(p))
+    print(plan(p) + (f' Rumbo desde el giroscopio ({o.topic_imu}, signo {o.imu_signo}).' if o.yaw == 'imu' else ''))
+    if o.yaw == 'imu' and p.escala_giro != 1.0:
+        print('AVISO: con --yaw imu el giroscopio ya mide el giro real: lo normal es --escala-giro 1.0')
     if o.solo_calculo:
         print('SOLO CÁLCULO. No se enviaron comandos ROS.')
         return 0

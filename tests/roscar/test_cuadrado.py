@@ -101,6 +101,47 @@ class TestCuadrado(unittest.TestCase):
         p = cu.Parametros()
         self.assertEqual((p.kp, p.ki, p.kd), (1.0, 0.1, 4.0))
 
+    # Verifica: con patinaje distinto en cada esquina, /odom con escala fija falla y el giroscopio cierra bien
+    def test_giroscopio_con_patinaje_variable(self):
+        def real(usar_imu, **kw):
+            r = cu.RobotSimulado(retardo_s=0.5, patinaje_giro=[1.06, 1.0, 1.05, 1.01], sesgo_imu=0.01)
+            c, r = cu.simular(cu.Parametros(lado_m=0.8, **kw), r, usar_imu=usar_imu)
+            self.assertEqual(c.estado, 'FIN')
+            return math.hypot(r.x, r.y), abs(math.degrees(r.yaw)), r
+        d, a, _ = real(False)
+        self.assertGreater(a, 8)  # sin corregir: se mete ~12°
+        d, a, _ = real(False, escala_giro=1.059)
+        self.assertGreater(a, 5)  # escala fija de 5°: se pasa al revés
+        d, a, r = real(True)
+        self.assertLess(d, 0.03)
+        self.assertLess(a, 2)
+        self.assertAlmostEqual(r.fusion.escala_medida, 1.03, delta=0.01)  # mide el patinaje medio
+
+    # Verifica: la fusión estima el sesgo, exige calibración y detecta el signo al revés
+    def test_fusion_imu(self):
+        f = cu.FusionImu()
+        with self.assertRaises(ValueError):
+            f.iniciar((0, 0, 0, 0, 0))
+        for _ in range(20):
+            f.calibrar(0.02)
+        f.iniciar((0, 0, 0, 0, 0))
+        self.assertAlmostEqual(f.sesgo, 0.02)
+        f.imu(0.02, 0.1)
+        self.assertAlmostEqual(f.yaw, 0.0)  # el sesgo se descuenta
+        for i in range(15):  # /odom gira a la izquierda y el giroscopio a la derecha
+            f.imu(-0.5, 0.1)
+            f.odom((0, 0, 0.05 * (i + 1), 0.0, 0.5))
+        self.assertTrue(f.signo_dudoso)
+        with self.assertRaises(ValueError):
+            cu.FusionImu(signo=2)
+
+    # Verifica: con --yaw imu la línea de comandos lo indica y avisa si se mezcla con escala
+    def test_cli_yaw_imu(self):
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cu.main(['--solo-calculo', '--yaw', 'imu', '--escala-giro', '1.05']), 0)
+        self.assertIn('giroscopio', out.getvalue())
+        self.assertIn('AVISO', out.getvalue())
+
     # Verifica: lecturas inválidas dan orden cero
     def test_lectura_invalida(self):
         c = cu.Cuadrado(cu.Parametros())

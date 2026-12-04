@@ -43,6 +43,21 @@ def construir_parser():
     q.add_argument('--salida', help='camara_calibrada.yaml (por defecto dentro de la carpeta de imágenes)')
     q.add_argument('--sobrescribir', action='store_true')
 
+    r = sub.add_parser('camaras', help='prueba /dev/video0, /dev/video1... y guarda una foto de cada una que funcione')
+    r.add_argument('--fuentes', default='/dev/video0,/dev/video1,/dev/video2,/dev/video3',
+                   help='cámaras a probar, separadas por comas')
+    r.add_argument('--ancho', type=int, default=640)
+    r.add_argument('--alto', type=int, default=480)
+    r.add_argument('--salida', default='fotos_camaras', help='carpeta donde guardar las fotos')
+    r.add_argument('--anotar-elegida', help='si funciona UNA sola cámara, escribe su ruta en este archivo')
+
+    d = sub.add_parser('distancia', help='con el damero de frente, mide la distancia y la compara con la regla')
+    d.add_argument('--camara-yaml', required=True)
+    d.add_argument('--camara', default='0')
+    d.add_argument('--regla-cm', type=float, help='distancia medida con regla del lente al damero (cm)')
+    d.add_argument('--tolerancia-cm', type=float, default=1.0)
+    d.add_argument('--cuadros', type=int, default=15)
+
     v = sub.add_parser('validar', help='error de reproyección en imágenes nuevas')
     v.add_argument('--camara-yaml', required=True)
     v.add_argument('--imagenes', required=True)
@@ -62,6 +77,31 @@ def main(argv=None):
               '(o pip install -r requirements-vision.txt)', file=sys.stderr)
         return 3
     try:
+        if args.comando in ('camaras', 'distancia'):
+            import cv2
+
+            # Abre una cámara (índice o ruta) con la resolución pedida
+            def abrir_fuente(fuente, ancho, alto):
+                cap = cv2.VideoCapture(int(fuente) if str(fuente).isdigit() else fuente)
+                if ancho:
+                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, ancho)
+                if alto:
+                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, alto)
+                return cap
+
+            if args.comando == 'camaras':
+                fuentes = [f.strip() for f in args.fuentes.split(',') if f.strip()]
+                estados = dm.revisar_camaras(fuentes, lambda f: abrir_fuente(f, args.ancho, args.alto), Path(args.salida))
+                print(dm.informe_camaras(estados))
+                buenas = [e.fuente for e in estados if e.entrega]
+                if args.anotar_elegida and len(buenas) == 1:
+                    Path(args.anotar_elegida).write_text(buenas[0] + '\n', encoding='utf-8')
+                return 0 if any(e.entrega for e in estados) else 1
+            cam = dm.cargar_camara(args.camara_yaml)
+            m = dm.medir_distancia(lambda: abrir_fuente(args.camara, cam.ancho, cam.alto), args.camara_yaml, args.cuadros)
+            texto, cumple = dm.informe_distancia(m, args.regla_cm, args.tolerancia_cm, cam.ancho, cam.alto)
+            print(texto)
+            return 2 if cumple is False else 0
         if args.comando == 'validar':
             r = dm.validar(args.camara_yaml, Path(args.imagenes), args.tolerancia_px)
             print(dm.informe_validacion(r))

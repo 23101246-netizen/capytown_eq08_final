@@ -569,3 +569,98 @@ class TestCli(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
+
+
+# Cámara que no abre o que abre pero no entrega imágenes (como la entrada de metadatos de una webcam)
+class CamaraMuda(CamaraDamero):
+    def __init__(self, abierta):
+        super().__init__([], abierta=abierta)
+
+
+# Pruebas de la revisión de cámaras (¿cuál de /dev/videoN es la del carrito?)
+@unittest.skipUnless(HAY, SALTAR)
+class TestRevisarCamaras(unittest.TestCase):
+    # Verifica: distingue la que funciona, la que no abre y la que no entrega
+    def test_distingue_cada_caso_y_guarda_foto(self):
+        img = ds.renderizar(PATRON, (0, 0, 0), (-0.08, -0.05, 0.28), K, DIST, ANCHO, ALTO)
+        camaras = {'/dev/video0': lambda: CamaraDamero([img] * 12), '/dev/video1': lambda: CamaraMuda(True),
+                   '/dev/video2': lambda: CamaraMuda(False)}
+        with tempfile.TemporaryDirectory() as d:
+            estados = dm.revisar_camaras(list(camaras), lambda f: camaras[f](), Path(d))
+            e0, e1, e2 = estados
+            self.assertTrue(e0.entrega and e0.abre)
+            self.assertEqual((e0.ancho, e0.alto), (ANCHO, ALTO))
+            self.assertTrue(Path(e0.foto).is_file())
+            self.assertTrue(e1.abre and not e1.entrega)
+            self.assertFalse(e2.abre)
+            texto = dm.informe_camaras(estados)
+        self.assertIn('Usar --camara /dev/video0', texto)
+        self.assertIn('metadatos', texto)
+
+    # Verifica: avisa si ninguna sirve, si hay varias o si está a oscuras
+    def test_ninguna_varias_y_oscura(self):
+        self.assertIn('NINGUNA', dm.informe_camaras([dm.EstadoCamara('/dev/video0', False, False)]))
+        negra = np.zeros((ALTO, ANCHO, 3), np.uint8)
+        with tempfile.TemporaryDirectory() as d:
+            est = dm.revisar_camaras(['0', '1'], lambda f: CamaraDamero([negra] * 12), Path(d))
+        texto = dm.informe_camaras(est)
+        self.assertIn('más de una', texto)
+        self.assertIn('MUY OSCURA', texto)
+
+
+# Pruebas de la comprobación de la escala con el damero de frente y una regla
+@unittest.skipUnless(HAY, SALTAR)
+class TestDistancia(unittest.TestCase):
+    # Guarda una calibración de damero con la cámara verdadera (o con la focal alterada)
+    def yaml(self, d, escala_focal=1.0, dist=DIST):
+        p = cf.ParametrosCamara(ANCHO, ALTO, F * escala_focal, F * escala_focal, ANCHO / 2, ALTO / 2, None, None, None,
+                                None, None, '2026-12-04T00:00:00', (), tuple(dist),
+                                cf.DetalleDamero(9, 6, 0.02, 'simple', 0.3, 0.4, 20))
+        ruta = str(Path(d) / f'cam_{escala_focal}.yaml')
+        cf.guardar_camara(ruta, p)
+        return ruta
+
+    # Fotos del damero de frente con su centro a z metros
+    def frente(self, z, n=6):
+        c = PATRON.puntos_objeto().mean(axis=0)
+        return [ds.renderizar(PATRON, (0, 0, 0), (-c[0], -c[1], z), K, DIST, ANCHO, ALTO, semilla=i) for i in range(n)]
+
+    # Verifica: con la calibración correcta mide la distancia de la regla con menos de 3 mm de error
+    def test_mide_la_distancia_de_la_regla(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = self.yaml(d)
+            for z in (0.22, 0.28, 0.35):
+                m = dm.medir_distancia(lambda: CamaraDamero(self.frente(z)), ruta, cuadros=5)
+                self.assertAlmostEqual(m.z_cm, 100 * z, delta=0.3)
+                self.assertLess(m.inclinacion_deg, 2)
+                texto, cumple = dm.informe_distancia(m, 100 * z)
+                self.assertTrue(cumple, texto)
+                self.assertIn('CUMPLE', texto)
+
+    # Verifica: una focal 5 % mal da una distancia 5 % mal, y la comprobación lo detecta
+    def test_detecta_una_focal_equivocada(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = self.yaml(d, escala_focal=1.05)
+            m = dm.medir_distancia(lambda: CamaraDamero(self.frente(0.28)), ruta, cuadros=5)
+        self.assertAlmostEqual(m.z_cm / 28.0, 1.05, delta=0.01)
+        texto, cumple = dm.informe_distancia(m, 28.0)
+        self.assertFalse(cumple)
+        self.assertIn('NO CUMPLE', texto)
+
+    # Verifica: damero inclinado avisa; sin damero o con otra resolución falla con un mensaje claro
+    def test_avisos_y_errores(self):
+        c = PATRON.puntos_objeto().mean(axis=0)
+        incl = [ds.renderizar(PATRON, (0, 0.25, 0), (-c[0], -c[1], 0.30), K, DIST, ANCHO, ALTO, semilla=i) for i in range(5)]
+        with tempfile.TemporaryDirectory() as d:
+            ruta = self.yaml(d)
+            m = dm.medir_distancia(lambda: CamaraDamero(incl), ruta, cuadros=5)
+            self.assertIn('no está de frente', dm.informe_distancia(m)[0])
+            self.assertIsNone(dm.informe_distancia(m)[1])
+            vacio = np.full((ALTO, ANCHO), 120, np.uint8)
+            with self.assertRaisesRegex(cf.ErrorCalibracion, 'completo en solo 0'):
+                dm.medir_distancia(lambda: CamaraDamero([vacio] * 300), ruta, cuadros=5)
+            chica = np.full((240, 320), 120, np.uint8)
+            with self.assertRaisesRegex(cf.ErrorCalibracion, 'misma resolución'):
+                dm.medir_distancia(lambda: CamaraDamero([chica]), ruta)
+            with self.assertRaisesRegex(cf.ErrorCalibracion, 'no se pudo abrir'):
+                dm.medir_distancia(lambda: CamaraDamero([], abierta=False), ruta)

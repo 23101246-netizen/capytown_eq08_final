@@ -1,5 +1,7 @@
 # Procedimiento: calibrar la cámara del ROSCar con un damero (incluye la distorsión del lente)
 
+**En el ROSCar 4:** seguir la guía corta [`calibrar_camara_en_el_carro.md`](calibrar_camara_en_el_carro.md). Ahí el damero es el método principal, porque el método de la regla necesita `pupil-apriltags`, que no se puede instalar en el Pi sin internet.
+
 **Cuándo usarlo:** solo si la validación del método de la regla falla **fuera del eje** (`docs/procedimiento_calibracion_camara.md`, paso 6). Ese método ajusta la focal pero no ve la distorsión. En simulación, con barril `k1 = −0.4`, un tag a 10 cm del centro da 1.7 cm de error en `z` sin que el ajuste lo note. Si el paso 6 cumple (≤ 1 cm a los lados), **no hace falta este procedimiento**.
 
 **Estado:** matemática y script probados con una cámara sintética de parámetros y distorsión conocidos (148 pruebas de visión), **no con la cámara real del ROSCar**. Primera vez en hardware: anotar todo lo raro en la bitácora. Dura unos 30 minutos y no mueve el robot.

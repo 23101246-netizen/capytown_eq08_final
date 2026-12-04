@@ -35,6 +35,7 @@ Qué hay y cuándo leerlo. Los documentos están agrupados por lo que se necesit
 | [`apriltag_sin_robot.md`](apriltag_sin_robot.md) | Qué se puede probar sin robot, cifras de precisión, el efecto de la calibración y de la distorsión |
 | [`procedimiento_calibracion_camara.md`](procedimiento_calibracion_camara.md) | Calibrar la focal con regla y tag (primero) y validarla fuera del eje |
 | [`procedimiento_calibracion_damero.md`](procedimiento_calibracion_damero.md) | Calibrar con damero, incluida la distorsión (solo si lo anterior falla fuera del eje) |
+| [`calibrar_camara_en_el_carro.md`](calibrar_camara_en_el_carro.md) | Paso a paso sencillo para calibrar con damero en el ROSCar 4 (contenedor `ros2_dev`, sin internet ni `pupil-apriltags`) |
 | [`tablero_y_evidencia.md`](tablero_y_evidencia.md) | Eventos, métricas, verificador de evidencia (video, rosbag2, CSV), registro experimental y panel del tablero |
 | [`mision.md`](mision.md) | Máquina de la misión: estados, vueltas y piezas, seguridad de nuestra lógica, interfaz ROS 2, plazos y lo que mostró la simulación |
 | [`acople.md`](acople.md) | Acople fino con el tag y calibración por tramo: ciclo, salvaguardas, cómo se alimenta el estimador, scripts de ensayo y lo que mostró la simulación |

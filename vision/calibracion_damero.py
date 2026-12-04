@@ -312,6 +312,7 @@ def informe(r: ResultadoDamero) -> str:
         f'imágenes usadas: {d.n_imagenes} ({len(r.sin_damero)} sin damero, {len(r.descartadas)} descartadas), resolución {p.ancho}x{p.alto}, '
         f'patrón {d.cols}x{d.filas} esquinas interiores, modelo {d.modelo}',
         f'focal: fx = fy = {p.fx:.1f} px (campo de visión horizontal {p.fov_h_deg:.1f}°); punto principal ({p.cx:.1f}, {p.cy:.1f})',
+        f'matriz de la cámara K = [[{p.fx:.1f}, 0, {p.cx:.1f}], [0, {p.fy:.1f}, {p.cy:.1f}], [0, 0, 1]]',
         'distorsión: ' + ', '.join(f'{n} = {v:+.4f}' for n, v in k.items()),
         f'error de reproyección: {d.rms_px:.2f} px' + (f' (en imágenes no usadas: {d.rms_validacion_px:.2f} px)'
                                                        if d.rms_validacion_px is not None else ''),
@@ -430,3 +431,152 @@ def capturar(abrir_camara: Callable[[], Any], patron: Patron, salida: Path, *, o
                  ('' if len(guardadas) >= MIN_IMAGENES_ERROR else f' (se necesitan al menos {MIN_IMAGENES_ERROR})'))
     return guardadas
 
+
+
+# Resultado de probar una cámara (para saber cuál de /dev/video0, /dev/video1... es la del carrito)
+@dataclass(frozen=True)
+class EstadoCamara:
+    fuente: str  # índice o ruta probada
+    abre: bool  # cv2 la pudo abrir
+    entrega: bool  # entregó imágenes
+    ancho: int = 0  # resolución obtenida (px)
+    alto: int = 0
+    brillo: float = 0.0  # brillo medio 0-255 (≈0: tapada o a oscuras)
+    nitidez: float = 0.0  # varianza del laplaciano: más alto = más enfocada (solo para comparar fotos de la misma escena)
+    foto: Optional[str] = None  # foto guardada para mirarla en la PC
+
+
+# Abre cada fuente, descarta los primeros cuadros (exposición automática) y guarda una foto de cada una que funcione
+def revisar_camaras(fuentes: Sequence[str], abrir: Callable[[str], Any], salida: Path,
+                    cuadros_descarte: int = 10) -> List[EstadoCamara]:
+    carpeta = Path(salida)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    estados: List[EstadoCamara] = []
+    for fuente in fuentes:
+        cam = abrir(fuente)
+        try:
+            if not cam.isOpened():
+                estados.append(EstadoCamara(str(fuente), False, False))
+                continue
+            cuadro = None
+            for _ in range(max(1, cuadros_descarte)):
+                ok, c = cam.read()
+                if ok and c is not None:
+                    cuadro = c
+            if cuadro is None:
+                estados.append(EstadoCamara(str(fuente), True, False))
+                continue
+            gris = cv2.cvtColor(cuadro, cv2.COLOR_BGR2GRAY) if cuadro.ndim == 3 else cuadro
+            nombre = 'foto_' + str(fuente).strip('/').replace('/', '_') + '.png'
+            ht.guardar_png(carpeta / nombre, cuadro)
+            estados.append(EstadoCamara(str(fuente), True, True, int(cuadro.shape[1]), int(cuadro.shape[0]),
+                                        float(gris.mean()), float(cv2.Laplacian(gris, cv2.CV_64F).var()),
+                                        str(carpeta / nombre)))
+        finally:
+            cam.release()
+    return estados
+
+
+# Texto de la revisión de cámaras
+def informe_camaras(estados: Sequence[EstadoCamara]) -> str:
+    lineas = []
+    for e in estados:
+        if not e.abre:
+            lineas.append(f'{e.fuente}: no abre (no existe, otro programa la usa o no es una cámara)')
+        elif not e.entrega:
+            lineas.append(f'{e.fuente}: abre pero NO entrega imágenes (en las webcam USB suele ser la "segunda" entrada, '
+                          'de metadatos: no es la que sirve)')
+        else:
+            oscura = ' ¡MUY OSCURA: tapa puesta o sin luz!' if e.brillo < 15 else ''
+            lineas.append(f'{e.fuente}: FUNCIONA, {e.ancho}x{e.alto}, brillo {e.brillo:.0f}/255, nitidez {e.nitidez:.0f}'
+                          f'{oscura} -> foto {e.foto}')
+    buenas = [e for e in estados if e.entrega]
+    if not buenas:
+        lineas.append('NINGUNA cámara entregó imágenes: revisar el cable USB y que ningún nodo de ROS la tenga abierta.')
+    elif len(buenas) == 1:
+        lineas.append(f'Usar --camara {buenas[0].fuente} en los pasos siguientes.')
+    else:
+        lineas.append('Hay más de una que funciona: mirar las fotos en la PC y usar la que ve hacia adelante del carrito.')
+    return '\n'.join(lineas)
+
+
+# Distancia medida con el damero de frente (para comprobar la ESCALA de la calibración con una regla)
+@dataclass(frozen=True)
+class MedidaDistancia:
+    z_cm: float  # distancia de la cámara al plano del damero, en el centro del damero (mediana)
+    dispersion_cm: float  # diferencia entre la mayor y la menor medida
+    inclinacion_deg: float  # cuánto se aparta el damero de estar de frente (mediana)
+    n: int  # cuadros usados
+    centro_px: Tuple[float, float]  # dónde cae el centro del damero en la imagen
+
+
+# Pose del damero con la cámara calibrada: (z del centro en m, inclinación en °, centro en px)
+def pose_damero(esq: np.ndarray, patron: Patron, K: np.ndarray, D: np.ndarray) -> Tuple[float, float, Tuple[float, float]]:
+    obj = patron.puntos_objeto()
+    ok, rvec, tvec = cv2.solvePnP(obj, esq, K, D)
+    if not ok:
+        raise ErrorCalibracion('solvePnP no resolvió la pose del damero')
+    R, _ = cv2.Rodrigues(rvec)
+    centro = obj.mean(axis=0).astype(np.float64)
+    z = float((R @ centro + tvec.ravel())[2])
+    c = esq.reshape(-1, 2).mean(axis=0)
+    return z, inclinacion_deg(rvec), (float(c[0]), float(c[1]))
+
+
+# Mide la distancia al damero en varios cuadros con la cámara calibrada
+def medir_distancia(abrir_camara: Callable[[], Any], cam_yaml: str, cuadros: int = 15,
+                    max_intentos: int = 200) -> MedidaDistancia:
+    cam = cargar_camara(cam_yaml)
+    if cam.damero is None:
+        raise ErrorCalibracion("esta calibración es del método 'regla': no tiene patrón de damero")
+    patron = Patron(cam.damero.cols, cam.damero.filas, cam.damero.cuadro_m)
+    K = np.array([[cam.fx, 0, cam.cx], [0, cam.fy, cam.cy], [0, 0, 1.0]])
+    D = np.array(cam.distorsion if cam.distorsion is not None else [0.0] * 5)
+    c = abrir_camara()
+    if not c.isOpened():
+        raise ErrorCalibracion('no se pudo abrir la cámara')
+    zs, incl, centros = [], [], []
+    try:
+        for _ in range(max_intentos):
+            if len(zs) >= cuadros:
+                break
+            ok, cuadro = c.read()
+            if not ok:
+                raise ErrorCalibracion('la cámara dejó de entregar imágenes')
+            if (cuadro.shape[1], cuadro.shape[0]) != (cam.ancho, cam.alto):
+                raise ErrorCalibracion(f'la cámara da {cuadro.shape[1]}x{cuadro.shape[0]} y la calibración es de '
+                                       f'{cam.ancho}x{cam.alto}: pedir la misma resolución (--ancho/--alto)')
+            esq = encontrar_esquinas(cuadro, patron)
+            if esq is None:
+                continue
+            z, a, ctr = pose_damero(esq, patron, K, D)
+            zs.append(z); incl.append(a); centros.append(ctr)
+    finally:
+        c.release()
+    if len(zs) < 3:
+        raise ErrorCalibracion(f'el damero se vio completo en solo {len(zs)} cuadros: ponerlo entero a la vista, quieto y con luz')
+    return MedidaDistancia(100 * statistics.median(zs), 100 * (max(zs) - min(zs)), statistics.median(incl), len(zs),
+                           (statistics.median(x for x, _ in centros), statistics.median(y for _, y in centros)))
+
+
+# Texto de la comprobación de distancia contra la regla
+def informe_distancia(m: MedidaDistancia, regla_cm: Optional[float] = None, tolerancia_cm: float = 1.0,
+                      ancho: int = 640, alto: int = 480) -> Tuple[str, Optional[bool]]:
+    lineas = [f'la cámara mide {m.z_cm:.1f} cm hasta el damero ({m.n} cuadros, dispersión {m.dispersion_cm:.2f} cm, '
+              f'inclinación {m.inclinacion_deg:.0f}°)']
+    if m.inclinacion_deg > 5:
+        lineas.append('AVISO: el damero no está de frente (> 5°): enderezarlo, la regla mide en línea recta')
+    if abs(m.centro_px[0] - ancho / 2) > 0.15 * ancho or abs(m.centro_px[1] - alto / 2) > 0.15 * alto:
+        lineas.append(f'AVISO: el damero no está centrado en la imagen (centro en {m.centro_px[0]:.0f}, {m.centro_px[1]:.0f} px)')
+    cumple = None
+    if regla_cm is not None:
+        dif = m.z_cm - regla_cm
+        cumple = abs(dif) <= tolerancia_cm
+        lineas.append(f'regla: {regla_cm:g} cm -> diferencia {dif:+.1f} cm (tolerancia {tolerancia_cm:g} cm): '
+                      + ('CUMPLE' if cumple else 'NO CUMPLE'))
+        if not cumple:
+            lineas.append('Medir a 2 o 3 distancias. Si la diferencia es casi la misma en todas (unos mm), viene de '
+                          'desde dónde se midió con la regla (vidrio del lente). Si crece con la distancia (mismo %), '
+                          'el lado del cuadro (--cuadro-mm) está mal medido o la focal está mal: revisar el cuadro y, '
+                          'si estaba bien, repetir la calibración.')
+    return '\n'.join(lineas), cumple

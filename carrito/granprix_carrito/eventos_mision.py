@@ -12,7 +12,7 @@ from typing import Any, Callable, Deque, Dict, List, Optional
 
 # tipos de evento válidos
 TIPOS = ('inicio', 'estado', 'entrada', 'acople', 'solicitud', 'resultado', 'rechazo', 'ignorado', 'reset', 'pit_cerrado', 'pit', 'pit_vencido',
-         'vuelta', 'aviso', 'falla', 'fin')
+         'vuelta', 'aviso', 'falla', 'fin', 'orden')
 DURABLES = ('falla', 'fin', 'vuelta')  # estos fuerzan fsync
 
 

@@ -92,7 +92,7 @@ class TestCableado(Base):
         publicados = {t for _, t, _ in n.pubs}
         self.assertTrue({'/cmd_vel', '/granprix/solicitud', '/granprix/evento', '/granprix/vuelta', '/granprix/telemetria',
                          '/pit/estado', '/pit/dock'} <= publicados)
-        self.assertEqual({nombre for _, nombre, _ in n.servicios}, {'~/reiniciar', '~/parar'})
+        self.assertEqual({nombre for _, nombre, _ in n.servicios}, {'~/reiniciar', '~/parar', '~/iniciar', '~/reset_carrito', '~/reiniciar_vuelta'})
         self.assertEqual(sorted(round(p, 3) for p, _ in n.timers), [0.05, 0.2])
         self.assertEqual(n.clientes[0][1], '/reset_pose/aplicar')
 
@@ -427,6 +427,28 @@ class TestCiclo(Base):
         self.assertEqual((r.success, n.fsm.estado, json.loads(r.message)['motivo']), (True, E.FALLA, 'PARADA_MANUAL'))
         self.assertTrue(srv['~/reiniciar'](None, Ns(success=None, message=None)).success)
         self.assertEqual(n.fsm.estado, E.ESPERA)
+
+
+    # Verifica: con esperar_iniciar la misión espera la orden del tablero y escribe eventos.jsonl
+    def test_ordenes_del_tablero_y_eventos_en_archivo(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = str(Path(d) / 'eventos.jsonl')
+            n = self.crear(esperar_iniciar=True, eventos_path=ruta)
+            srv = {nombre: cb for _, nombre, cb in n.servicios}
+            self.avanzar(n, 1.0)
+            self.assertEqual(n.fsm.estado, E.ESPERA)  # con turno, pero sin «Iniciar»
+            self.assertTrue(srv['~/iniciar'](None, Ns(success=None, message=None)).success)
+            self.avanzar(n, 1.0)
+            self.assertNotEqual(n.fsm.estado, E.ESPERA)
+            self.assertFalse(srv['~/iniciar'](None, Ns(success=None, message=None)).success)
+            r = srv['~/reiniciar_vuelta'](None, Ns(success=None, message=None))
+            self.assertEqual((r.success, n.fsm.estado), (True, E.ESPERA))
+            self.assertTrue(srv['~/reset_carrito'](None, Ns(success=None, message=None)).success)
+            n.fsm.eventos.cerrar()
+            with open(ruta, encoding='utf-8') as f:
+                tipos = [json.loads(x)['tipo'] for x in f]
+            self.assertIn('inicio', tipos)
+            self.assertEqual(tipos.count('orden'), 3)
 
 
 if __name__ == '__main__':

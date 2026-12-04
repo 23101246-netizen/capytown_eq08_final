@@ -132,7 +132,9 @@ class MaquinaPit:
     def __init__(self, mision: Mision, mov: ConfigMovimiento, cfg_acople: ConfigAcople, calibrador: CalibradorTramo,
                  medidor: MedidorTag, salida: Salida, puerto: Puerto, reloj: Callable[[], float] = time.monotonic,
                  reloj_ts: Callable[[], float] = time.time, odom_ok: Optional[Callable[[], bool]] = None,
-                 eventos: Optional[RegistroEventos] = None) -> None:
+                 eventos: Optional[RegistroEventos] = None, esperar_iniciar: bool = False) -> None:
+        self.esperar_iniciar = esperar_iniciar  # True: no arranca sin la orden «Iniciar» del tablero
+        self._iniciado = False  # se pulsó «Iniciar» desde la última espera
         self.mision, self.mov, self.cfg_acople, self.calibrador, self.medidor = mision, mov, cfg_acople, calibrador, medidor
         self.puerto, self.reloj, self.reloj_ts, self.odom_ok = puerto, reloj, reloj_ts, odom_ok
         self.eventos = eventos if eventos is not None else RegistroEventos(reloj_ts)
@@ -205,7 +207,47 @@ class MaquinaPit:
         self.entorno.reiniciar()
         self._limpiar()
         self.pits_lentos = 0
+        self._iniciado = False
         self.motivo, self.estado, self.t_estado = None, E.ESPERA, self.reloj()
+        return True
+
+    # Orden «Iniciar» del tablero: solo en ESPERA (False si no aplica)
+    def iniciar(self) -> bool:
+        if self.estado is not E.ESPERA:
+            return False
+        self._iniciado = True
+        self._ev('orden', orden='iniciar')
+        return True
+
+    # Orden «Reset carrito»: para y deja la misión desde cero, esperando «Iniciar»
+    # (turno, bandera, enlace y estaciones se conservan: siguen siendo ciertos)
+    def reset_carrito(self) -> bool:
+        self.parar('RESET_CARRITO')
+        antes = self.estado
+        self.mision.reiniciar()
+        self.entorno.t_inicio, self.entorno.parada, self.entorno.intercambio = None, False, False
+        self._limpiar()
+        self.pits_lentos = 0
+        self._iniciado = False
+        self.motivo, self.estado, self.t_estado = None, E.ESPERA, self.reloj()
+        self._ev('orden', orden='reset_carrito')
+        self._ev('estado', de=antes.value)
+        return True
+
+    # Orden «Reiniciar vuelta»: para y vuelve a E1 de la vuelta actual. La tanda sigue
+    # contando; el carrito se pone a mano en E1, sin pieza, y espera «Iniciar»
+    def reiniciar_vuelta(self) -> bool:
+        if self.estado is E.FIN:
+            return False
+        self.parar('REINICIAR_VUELTA')
+        antes = self.estado
+        self.mision.reiniciar_vuelta()
+        self.entorno.parada, self.entorno.intercambio = False, False
+        self._limpiar()
+        self._iniciado = False
+        self.motivo, self.estado, self.t_estado = None, E.ESPERA, self.reloj()
+        self._ev('orden', orden='reiniciar_vuelta')
+        self._ev('estado', de=antes.value)
         return True
 
     # Un ciclo: seguridad, plazos y manejador del estado
@@ -314,8 +356,11 @@ class MaquinaPit:
 
     # Espera permiso para empezar el primer pit
     def _espera(self, t: float) -> None:
+        if self.esperar_iniciar and not self._iniciado:
+            return
         if self.seg.motivo() is None:
-            self.entorno.t_inicio = t
+            if self.entorno.t_inicio is None:  # tras «Reiniciar vuelta» la tanda sigue contando
+                self.entorno.t_inicio = t
             self._ev('inicio')
             self._entrar_pit(t)
 

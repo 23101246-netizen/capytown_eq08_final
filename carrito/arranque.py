@@ -45,7 +45,8 @@ def _nodo(script: Path, params: Dict[str, object]) -> Tuple[str, ...]:
 # Arma los procesos de cada modo (el último es la misión)
 def procesos(modo: str, *, carpeta: str, cmd_topic: str = '', camara_yaml: str = '', tamano_mm: float = 0.0,
              image_topic: str = '/camera/image_raw', mision_yaml: str = '', retardo_odom_s: float = 0.0, con_estacion_falsa: Optional[bool] = None,
-             autoiniciar_s: Optional[float] = None, t_cambio_s: float = 5.8, modo_estacion: str = 'ok', estacion_modo: int = 0) -> List[Proceso]:
+             autoiniciar_s: Optional[float] = None, t_cambio_s: float = 5.8, modo_estacion: str = 'ok', estacion_modo: int = 0,
+             con_tablero: bool = False, puerto_tablero: int = 8080) -> List[Proceso]:
     if modo not in MODOS:
         raise ValueError(f'modo debe ser uno de {MODOS}')
     fisico = modo == 'robot'
@@ -70,6 +71,13 @@ def procesos(modo: str, *, carpeta: str, cmd_topic: str = '', camara_yaml: str =
               'resultados_dir': f'{carpeta}/resultados'}
     if mision_yaml:
         mision['mision_yaml'] = mision_yaml
+    if con_tablero:  # la misión espera «Iniciar» del tablero y le deja sus eventos en un archivo
+        eventos = f'{carpeta}/resultados/eventos.jsonl'
+        mision.update(eventos_path=eventos, esperar_iniciar=True)
+        tab = {'eventos_path': eventos, 'cmd_topic': cmd, 'puerto': puerto_tablero, 'image_topic': image_topic}
+        if mision_yaml:
+            tab['mision_yaml'] = mision_yaml
+        lista.append(Proceso('tablero', _nodo(RAIZ / 'tablero' / 'nodo_tablero.py', tab)))
     lista.append(Proceso('mision', _nodo(RAIZ / 'carrito' / 'granprix_carrito' / 'adaptador_ros.py', {k: v for k, v in mision.items() if v != ''})))
     return lista
 
@@ -146,6 +154,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--t-cambio-s', type=float, default=5.8)
     ap.add_argument('--modo-estacion', default='ok', help='modo de la estación falsa: ok, rechazar, no_responder, pieza_mala, falla_manipulacion, offline')
     ap.add_argument('--estacion-modo', type=int, default=0, help='limita el modo a una estación (0 = todas)')
+    ap.add_argument('--tablero', action='store_true', help='sirve el tablero web en http://IP:PUERTO y la misión espera su «Iniciar»')
+    ap.add_argument('--puerto-tablero', type=int, default=8080)
     ap.add_argument('--carpeta', default='', help='por defecto experimentos/arranque_<modo>_<fecha>')
     ap.add_argument('--dry-run', action='store_true', help='solo muestra las órdenes y el entorno')
     a = ap.parse_args(argv)
@@ -154,7 +164,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         lista = procesos(a.modo, carpeta=carpeta, cmd_topic=a.cmd_topic, camara_yaml=a.camara_yaml, tamano_mm=a.tamano_mm,
                          image_topic=a.image_topic, mision_yaml=a.mision_yaml, retardo_odom_s=a.retardo_odom_s,
                          con_estacion_falsa=True if a.con_estacion_falsa else None, autoiniciar_s=a.autoiniciar_s, t_cambio_s=a.t_cambio_s,
-                         modo_estacion=a.modo_estacion, estacion_modo=a.estacion_modo)
+                         modo_estacion=a.modo_estacion, estacion_modo=a.estacion_modo, con_tablero=a.tablero, puerto_tablero=a.puerto_tablero)
     except ValueError as e:
         ap.error(str(e))
     print('entorno: ' + ' '.join(f'{k}={v}' for k, v in ENTORNO.items()))

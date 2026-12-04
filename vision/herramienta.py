@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Optional, Tuple
@@ -15,13 +16,29 @@ import herramienta_apriltag as ht
 
 FAMILIA = 'tag36h11'  # familia de tags
 _DETECTOR = None  # detector (se crea al primer uso)
+NOMBRE_DETECTOR = None  # 'pupil-apriltags' o 'opencv-aruco' cuando ya se creó
+VARIABLE_DETECTOR = 'GRANPRIX_DETECTOR'  # 'aruco' fuerza el respaldo; 'pupil' lo prohíbe
 
 
-# Detector AprilTag (se crea una sola vez)
+# Detector AprilTag (se crea una sola vez). Usa pupil-apriltags; si no está instalado (el Pi del carrito no tiene
+# internet y no hay versión aarch64), usa el respaldo con cv2.aruco de vision/detector_aruco.py.
 def detector():
-    global _DETECTOR
+    global _DETECTOR, NOMBRE_DETECTOR
     if _DETECTOR is None:
-        _DETECTOR = ht.crear_detector(FAMILIA)
+        modo = os.environ.get(VARIABLE_DETECTOR, '').strip().lower()
+        if modo not in ('', 'pupil', 'aruco'):
+            raise ValueError(f'{VARIABLE_DETECTOR}={modo!r}: usa pupil, aruco o déjala vacía')
+        if modo != 'aruco':
+            try:
+                _DETECTOR, NOMBRE_DETECTOR = ht.crear_detector(FAMILIA), 'pupil-apriltags'
+            except ImportError:
+                if modo == 'pupil':
+                    raise
+        if _DETECTOR is None:
+            from .detector_aruco import DetectorAruco
+            _DETECTOR, NOMBRE_DETECTOR = DetectorAruco(FAMILIA), 'opencv-aruco'
+            print(f'AVISO: sin pupil-apriltags; se usa el detector de respaldo con cv2.aruco (OpenCV {cv2.__version__})',
+                  file=sys.stderr)
     return _DETECTOR
 
 

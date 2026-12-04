@@ -2,9 +2,10 @@
 # Parte de cuadrado_una_terminal.sh que corre DENTRO del contenedor ros2_dev. No se llama a mano.
 # Arranca el bringup si hace falta, espera /odom, revisa /cmd_vel y corre el cuadrado. Al salir publica ceros.
 
-set -u
+# Los setup.bash de ROS usan variables sin definir: se cargan ANTES de activar set -u
 source /opt/ros/humble/setup.bash
 [ -f /root/yahboomcar_ws/install/setup.bash ] && source /root/yahboomcar_ws/install/setup.bash
+set -u
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-8}
 cd "$(dirname "$0")/../.." || exit 1
 mkdir -p experimentos/cuadrado
@@ -39,11 +40,11 @@ else
   LANZADO=$!
 fi
 
-echo "Esperando /odom (hasta 40 s)..."
+echo "Esperando /odom (hasta 60 s)..."
 OK=0
-for _ in $(seq 1 20); do
-  if timeout 2 ros2 topic echo --once /odom >/dev/null 2>&1; then OK=1; break; fi
-  sleep 1
+for _ in $(seq 1 6); do
+  # cada intento crea un nodo nuevo, y en el Pi el descubrimiento puede tardar varios segundos
+  if timeout 10 ros2 topic echo --once /odom >/dev/null 2>&1; then OK=1; break; fi
 done
 if [ "$OK" != 1 ]; then
   echo "ERROR: no llega /odom. Revisa el registro del bringup en experimentos/cuadrado/ y que el robot esté encendido." >&2

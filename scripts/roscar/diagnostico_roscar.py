@@ -160,9 +160,14 @@ def recolectar(ventana, esperado):
     nodo = rclpy.create_node('diagnostico_roscar')
     propio = nodo.get_name()
     try:
-        fin = time.monotonic() + 2.0  # ventana de descubrimiento (s)
+        # Descubrimiento: en el Pi puede tardar más de 2 s (pasó el 3-dic: /odom y /cmd_vel no aparecían a los
+        # 2 s pero sí después). Espera hasta 10 s o hasta ver /odom, /cmd_vel y /odom_corrector.
+        fin = time.monotonic() + 10.0
         while time.monotonic() < fin:
             rclpy.spin_once(nodo, timeout_sec=0.1)
+            vistos = {t for t, _ in nodo.get_topic_names_and_types()}
+            if {'/odom', '/cmd_vel'} <= vistos and 'odom_corrector' in nodo.get_node_names():
+                break
         nodos = sorted(f'{ns.rstrip("/")}/{n}' for n, ns in nodo.get_node_names_and_namespaces() if n != propio)
         topicos = {t: list(tipos) for t, tipos in nodo.get_topic_names_and_types()}
         pubs_cmd = [f'{i.node_namespace.rstrip("/")}/{i.node_name}' for i in nodo.get_publishers_info_by_topic('/cmd_vel')]

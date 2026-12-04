@@ -111,7 +111,7 @@ El curso no ha publicado las interfaces del `puente_mqtt`; los nombres son pará
 | cliente | `/reset_pose/aplicar` | `Trigger` de `nodo_reset_pose`; si no está disponible se sigue sin reset |
 | servicios | `~/reiniciar`, `~/parar` | `Trigger` |
 
-Con `resultados_dir`, al terminar (`FIN` o `FALLA`) guarda `pits.csv`, `paradas.csv` y `tramos.csv`.
+Con `resultados_dir`, al terminar (`FIN` o `FALLA`) guarda `pits.csv`, `paradas.csv` y `tramos.csv`, y durante toda la misión escribe `eventos.jsonl` (de ahí salen `vueltas.csv` y `pits.csv` de la evidencia, ver [`evidencia_csv.md`](evidencia_csv.md)).
 
 ## Arranque repetible
 

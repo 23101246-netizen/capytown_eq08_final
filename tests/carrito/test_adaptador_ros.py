@@ -413,6 +413,9 @@ class TestCiclo(Base):
             with open(Path(d) / 'pits.csv', newline='') as f:
                 filas = list(csv.DictReader(f))
             self.assertEqual((filas[0]['estacion'], filas[0]['valido']), ('1', 'True'))
+            tipos = [json.loads(x)['tipo'] for x in (Path(d) / 'eventos.jsonl').read_text().splitlines()]
+            self.assertIn('pit', tipos)
+            self.assertIn('falla', tipos)
 
     # Verifica: servicios parar y reiniciar
     def test_servicios_parar_y_reiniciar(self):

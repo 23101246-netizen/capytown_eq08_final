@@ -46,7 +46,7 @@ Por cada vuelta se espera un MP4 y un CSV con el número de vuelta en el nombre 
 
 **Supuestos por confirmar con el docente y el primer bag real:**
 - Los **nombres de tópicos** de `evidencia.yaml` son candidatos (`/odom`, `/imu`, `/tag/pose` o `/pit/medicion`, `/pit/calibracion`): ajústalos tras `ros2 bag info` de un bag real.
-- La lista de la referencia del HTML es distinta de la de la imagen que usas (el HTML pide además `sensores.csv`, `vueltas.csv`, `intervenciones.csv` y `mensajes.csv`, y no define cuáles genera el `grabador`). El verificador sigue la lista de la imagen y es configurable; `vueltas.csv` se podría generar desde las métricas si el curso no lo hace.
+- La lista de la referencia del HTML es distinta de la de la imagen que usas (el HTML pide además `sensores.csv`, `vueltas.csv`, `intervenciones.csv` y `mensajes.csv`, y no define cuáles genera el `grabador`). El verificador sigue la lista de la imagen y es configurable; Los cinco CSV se generan con `evidencia/generar_csv.py`: ver [`evidencia_csv.md`](evidencia_csv.md).
 
 ## Registro experimental
 

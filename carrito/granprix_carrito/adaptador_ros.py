@@ -11,6 +11,7 @@ RAIZ = Path(__file__).resolve().parents[2]  # raíz del repositorio
 sys.path.insert(0, str(RAIZ))
 sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar_v01'))  # mensajes_contrato.py: constructores del contrato
 
+from carrito.granprix_carrito.eventos_mision import RegistroEventos
 from carrito.granprix_carrito.gestor_reset import dth_de_cuaternion, yaw_de_cuaternion
 
 DOCK_CADA_S = 1.0  # periodo de repetición de /pit/dock (s)
@@ -97,8 +98,10 @@ def _clase_nodo():
             self.reset = self.create_client(Trigger, p['reset_service'])
             self._reset_futuro = None
             self._t_odom, self._odom, self._ruido = None, None, {}
+            # con resultados_dir, los eventos también van a eventos.jsonl (de ahí salen vueltas.csv y pits.csv)
+            eventos = RegistroEventos(time.time, os.path.join(p['resultados_dir'], 'eventos.jsonl')) if p['resultados_dir'] else None
             self.fsm = MaquinaPit(Mision(cfg_mision), mov, cfg_acople, self.calibrador, medidor, self, self, time.monotonic,
-                                  time.time, self._odom_ok)
+                                  time.time, self._odom_ok, eventos)
             self._ultimo = None
             self._dock, self._t_dock = None, 0.0
             for tipo, clave, cb, qos in ((Odometry, 'odom', self._on_odom, qos_profile_sensor_data),

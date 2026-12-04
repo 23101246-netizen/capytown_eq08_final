@@ -16,6 +16,7 @@
 import argparse
 import csv
 import math
+import signal
 import sys
 import time
 from dataclasses import dataclass, field
@@ -484,7 +485,7 @@ def correr_ros(o, p):
 
     nodo = Node('cuadrado_eq08')
     pub = nodo.create_publisher(Twist, o.topic_cmd, 10)
-    estado = {'odom': None, 't_odom': None, 'fusion': None, 't_imu': None, 'n_imu': 0}
+    estado = {'odom': None, 't_odom': None, 'fusion': None, 't_imu': None, 'stamp_imu': None, 'n_imu': 0}
     fusion = FusionImu(o.imu_signo) if o.yaw == 'imu' else None
 
     # Guarda la última lectura de /odom
@@ -496,16 +497,22 @@ def correr_ros(o, p):
         if fusion is not None and fusion.sesgo is not None:
             estado['fusion'] = fusion.odom(estado['odom'])
 
-    # Giroscopio: calibra con el robot quieto y luego integra
+    # Giroscopio: calibra con el robot quieto y luego integra. El dt sale de la marca de tiempo del mensaje (si la
+    # trae): así no importa cuándo lo atiende este programa
     def al_recibir_imu(m):
         ahora = time.monotonic()
         wz = m.angular_velocity.z
+        cab = getattr(m, 'header', None)
+        stamp = cab.stamp.sec + cab.stamp.nanosec * 1e-9 if cab is not None else 0.0
         estado['n_imu'] += 1
         if fusion.sesgo is None:
             fusion.calibrar(wz)
         elif estado['t_imu'] is not None:
-            fusion.imu(wz, ahora - estado['t_imu'])
-        estado['t_imu'] = ahora
+            dt = stamp - estado['stamp_imu'] if stamp > 0 and estado['stamp_imu'] else 0.0
+            if not 0 < dt < 0.5:
+                dt = ahora - estado['t_imu']
+            fusion.imu(wz, dt)
+        estado['t_imu'], estado['stamp_imu'] = ahora, stamp
 
     nodo.create_subscription(Odometry, o.topic_odom, al_recibir, qos_profile_sensor_data)
     if fusion is not None:
@@ -517,11 +524,27 @@ def correr_ros(o, p):
         t.linear.x, t.angular.z = float(v), float(w)
         pub.publish(t)
 
-    # Publica ceros varias veces
+    # Publica ceros varias veces (un segundo Ctrl+C no lo corta)
     def frenar():
         for _ in range(10):
-            publicar(0.0, 0.0)
-            time.sleep(0.05)
+            try:
+                publicar(0.0, 0.0)
+                time.sleep(0.05)
+            except KeyboardInterrupt:
+                pass
+
+    # Atiende TODOS los mensajes en espera (/odom y /imu): spin_once atiende uno solo por llamada
+    def atender(espera=0.0):
+        rclpy.spin_once(nodo, timeout_sec=espera)
+        for _ in range(100):
+            rclpy.spin_once(nodo, timeout_sec=0.0)
+
+    # SIGTERM o SIGHUP (se cierra la terminal o el docker exec) frenan igual que Ctrl+C
+    def _senal(*_):
+        raise KeyboardInterrupt
+    for sig in ('SIGTERM', 'SIGHUP'):
+        if hasattr(signal, sig):
+            signal.signal(getattr(signal, sig), _senal)
 
     c = Cuadrado(p)
     o.csv.parent.mkdir(parents=True, exist_ok=True)
@@ -543,11 +566,14 @@ def correr_ros(o, p):
         if input('Mano en el interruptor y zona libre. Escribe MOVER para empezar: ').strip() != 'MOVER':
             print('Cancelado. No se movió nada.')
             return 1
+        if fusion is not None:
+            atender()
+            fusion.muestras.clear()  # el sesgo solo con el robot quieto en la cuenta atrás
         for n in (3, 2, 1):
             print(f'  {n}...')
             fin_cuenta = time.monotonic() + 1
             while time.monotonic() < fin_cuenta:  # el robot está quieto: el giroscopio sigue calibrando
-                rclpy.spin_once(nodo, timeout_sec=0.05)
+                atender(0.05)
         if fusion is not None:
             try:
                 fusion.iniciar(estado['odom'])
@@ -555,10 +581,11 @@ def correr_ros(o, p):
                 print(f'ERROR: --yaw imu: {e}. ¿Publica el robot {o.topic_imu}?', file=sys.stderr)
                 return 2
             estado['fusion'] = fusion.pose()
+            estado['t_imu'] = time.monotonic() if estado['t_imu'] is None else estado['t_imu']
             print(f'Giroscopio listo: {estado["n_imu"]} lecturas, sesgo {math.degrees(fusion.sesgo):+.2f}°/s')
         t_ant = time.monotonic()
         while rclpy.ok() and not c.terminado:
-            rclpy.spin_once(nodo, timeout_sec=0.0)
+            atender()
             ahora = time.monotonic()
             dt, t_ant = ahora - t_ant, ahora
             edad = ahora - estado['t_odom']
@@ -568,6 +595,15 @@ def correr_ros(o, p):
                 break
             if edad > 0.5:  # /odom atrasada: frenar sin avanzar el control
                 publicar(0.0, 0.0)
+            elif fusion is not None and ahora - estado['t_imu'] > 0.3:
+                c.motivo = f'IMU_PERDIDA ({ahora - estado["t_imu"]:.1f} s sin {o.topic_imu})'
+                c.estado = 'ABORTADO'
+                break
+            elif fusion is not None and abs(fusion.wz) > 2.0:
+                c.motivo = (f'IMU_ESCALA_RARA: el giroscopio marca {fusion.wz:.1f} rad/s y el robot no pasa de 0.8 '
+                            '(¿/imu en grados por segundo?); seguir con --yaw odom')
+                c.estado = 'ABORTADO'
+                break
             elif fusion is not None and fusion.signo_dudoso:
                 c.motivo = 'IMU_AL_REVES: el giroscopio gira al contrario que /odom; repetir con --imu-signo -1'
                 c.estado = 'ABORTADO'
@@ -581,23 +617,26 @@ def correr_ros(o, p):
             else:
                 if fusion is not None:
                     fusion.marcar_giro(c.estado == 'GIRA')
-                entrada = estado['fusion'] if fusion is not None else estado['odom']
+                # con giroscopio: rumbo al día en cada ciclo y posición de la última /odom
+                entrada = fusion.pose(estado['odom'][3]) if fusion is not None else estado['odom']
                 v, w, info = c.paso(*entrada, dt)
                 v, w = limitar(v, 0.0, V_MAX_RETO), limitar(w, -W_MAX_RETO, W_MAX_RETO)
                 publicar(v, w)
                 x, y, yaw = entrada[:3]
                 w_csv.writerow([f'{c.t:.3f}', f'{x:.4f}', f'{y:.4f}', f'{math.degrees(yaw):.2f}', f'{v:.3f}', f'{w:.3f}',
                                 f'{info.e_lat * 100:.2f}', f'{math.degrees(info.e_yaw):.2f}', info.estado, info.lado,
-                                f'{math.degrees(estado["odom"][2]):.2f}'])
+                                f'{math.degrees(estado["odom"][2]):.2f}' if fusion is not None else ''])
             time.sleep(max(0.0, periodo - (time.monotonic() - ahora)))
     except KeyboardInterrupt:
         c.motivo, codigo = 'CORTADO con Ctrl+C', 130
     finally:
-        frenar()
-        f.close()
+        try:
+            f.close()
+        finally:
+            frenar()
     for _ in range(20):  # recoge la última /odom antes de calcular el cierre
         rclpy.spin_once(nodo, timeout_sec=0.05)
-    final = estado['fusion'] if fusion is not None and estado['fusion'] else estado['odom']
+    final = fusion.pose() if fusion is not None and fusion.sesgo is not None else estado['odom']
     cierre = c.cierre(*final[:3]) if final else None
     if c.estado == 'FIN':
         print(f'FIN en {c.t:.1f} s. Cierre según /odom: {cierre[0] * 100:.1f} cm y {math.degrees(cierre[1]):.1f}°.'

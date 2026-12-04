@@ -126,6 +126,22 @@ class TestAnalizador(unittest.TestCase):
             self.assertEqual(len(prop['por_esquina']), 4)
             self.assertIn('patinaje', an.informe(r, prop))
 
+    # Verifica: un CSV de modo odom con la columna yaw_odom_deg llena (igual a yaw_deg) no se toma por uno de giroscopio
+    def test_odom_con_columna_llena(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / 'c.csv'
+            robot = cu.RobotSimulado(patinaje_giro=1.05)
+            csv_simulado(ruta, cu.Parametros(lado_m=0.8), robot)
+            filas = list(csv.reader(open(ruta, encoding='utf-8')))
+            for f in filas[1:]:
+                f[10] = f[3]
+            with open(ruta, 'w', newline='', encoding='utf-8') as g:
+                csv.writer(g).writerows(filas)
+            r = an.resumir(an.leer(ruta))
+            self.assertFalse(r['imu'])
+            prop = an.proponer(r, angulo_final_deg=math.degrees(cu.envolver(robot.yaw)))
+            self.assertAlmostEqual(prop['escala'], 1.05, delta=0.005)
+
     # Verifica: códigos de salida del programa
     def test_main(self):
         with tempfile.TemporaryDirectory() as tmp:

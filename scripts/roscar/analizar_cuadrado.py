@@ -71,7 +71,9 @@ def resumir(filas):
         if recta:
             lados.append({'lado': i + 1, 'max_cm': max(recta, key=abs), 'final_cm': recta[-1]})
     r = {'total_deg': filas[-1]['yaw_u'] - filas[0]['yaw_u'], 'giros': _giros(filas, 'yaw_u'), 'lados': lados,
-         'estado_final': filas[-1]['estado'], 'imu': 'yaw_odom_u' in filas[0]}
+         'estado_final': filas[-1]['estado'],
+         # es de --yaw imu solo si el rumbo usado se separa del de /odom (versiones viejas llenaban la columna siempre)
+         'imu': 'yaw_odom_u' in filas[0] and any(abs(f['yaw_u'] - f['yaw_odom_u']) > 0.05 for f in filas)}
     if r['imu']:
         r['giros_odom'] = _giros(filas, 'yaw_odom_u')
     return r

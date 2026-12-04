@@ -25,6 +25,7 @@
 source /opt/ros/humble/setup.bash
 [ -f /root/yahboomcar_ws/install/setup.bash ] && source /root/yahboomcar_ws/install/setup.bash
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-8}
+export ROS_LOCALHOST_ONLY=0  # igual que el driver del robot; con 1 no se ven
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$RAIZ" || exit 1
 export PYTHONPATH="$RAIZ${PYTHONPATH:+:$PYTHONPATH}"
@@ -32,6 +33,7 @@ WHEEL="$RAIZ/scripts/historicos/rc1/wheel_params_g8.yaml"
 CAM_DIR=experimentos/dia_lab/camara
 CAM_YAML=$CAM_DIR/camara_calibrada.yaml
 TAMANO=${TAMANO_MM:-60}
+[[ $TAMANO == *.* ]] && TAMANO_F=$TAMANO || TAMANO_F=$TAMANO.0  # el nodo declara tamano_mm como decimal
 mkdir -p experimentos/cuadrado "$CAM_DIR"
 HIJOS=()
 
@@ -69,11 +71,11 @@ camara_ros() {
   if pgrep -f camara_usb_node.py >/dev/null; then
     echo "La cámara ya publica."
   else
-    python3 carrito/nodos/camara_usb_node.py --ros-args -p dispositivo:=0 -p ancho:=640 -p alto:=480 \
+    python3 carrito/nodos/camara_usb_node.py --ros-args -p dispositivo:=/dev/video0 -p ancho:=640 -p alto:=480 \
       >experimentos/dia_lab/camara_usb.log 2>&1 &
     HIJOS+=($!)
   fi
-  python3 carrito/nodos/camara_apriltag_node.py --ros-args -p camara_yaml:="$CAM_YAML" -p tamano_mm:="$TAMANO" \
+  python3 carrito/nodos/camara_apriltag_node.py --ros-args -p camara_yaml:="$CAM_YAML" -p tamano_mm:="$TAMANO_F" \
     -p tag_id:="$id" >experimentos/dia_lab/camara_tag.log 2>&1 &
   HIJOS+=($!)
   echo "Nodos de cámara arrancando; espera 6 s..."

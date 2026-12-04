@@ -10,6 +10,8 @@ Qué hay y cuándo leerlo. Los documentos están agrupados por lo que se necesit
 | [`desarrollo_realizado.md`](desarrollo_realizado.md) | **Registro de todo lo construido**: estado de cada pieza, evidencia, hallazgos con cifras, errores corregidos, qué falta |
 | [`arquitectura.md`](arquitectura.md) | Cómo encaja el código del equipo con la arquitectura del curso, dependencias entre paquetes, flujos y adaptadores pendientes |
 | [`requerimientos.md`](requerimientos.md) | Cada requisito del reto, qué lo cubre, qué prueba lo comprueba y en qué estado está |
+| [`informe.md`](informe.md) | **Borrador del informe de 2 páginas** (se completa después de la carrera) |
+| [`prediccion_firmada.md`](prediccion_firmada.md) | Borrador de la predicción firmada: reintentos y tiempo por vuelta, y de dónde salen |
 | [`contexto_analisis.md`](contexto_analisis.md) | Análisis de los repositorios previos, del HTML oficial y del repositorio del docente |
 | [`../contexto_division_reto_final.md`](../contexto_division_reto_final.md) | División del trabajo del equipo (v1.3): bloques, dependencias, plan por ventanas |
 

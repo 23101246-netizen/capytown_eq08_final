@@ -25,7 +25,7 @@ PARAMETROS = {  # parámetros del nodo y valores por defecto
     'solicitud_topic': '/granprix/solicitud', 'evento_topic': '/granprix/evento', 'vuelta_topic': '/granprix/vuelta',
     'telemetria_topic': '/granprix/telemetria', 'estado_topic': '/pit/estado', 'dock_topic': '/pit/dock',
     'hz': 20.0, 'telemetria_hz': 5.0, 'odom_max_s': 0.75, 'lecturas': 3, 'espera_s': 0.8, 'timeout_tag_s': 3.0,
-    'resultados_dir': '',
+    'resultados_dir': '', 'eventos_path': '', 'esperar_iniciar': False,
 }
 
 
@@ -66,6 +66,7 @@ def _clase_nodo():
     from carrito.granprix_carrito.acople import MedidorTag, cargar_acople
     from carrito.granprix_carrito.calibracion_tramo import CalibradorTramo
     from carrito.granprix_carrito.configuracion import cargar_carrito
+    from carrito.granprix_carrito.eventos_mision import RegistroEventos
     from carrito.granprix_carrito.maquina_pit import Estado, MaquinaPit
     from carrito.granprix_carrito.mision import Mision, cargar_mision
     from carrito.granprix_carrito.pose_dock import LocalizadorDock
@@ -98,10 +99,14 @@ def _clase_nodo():
             self.reset = self.create_client(Trigger, p['reset_service'])
             self._reset_futuro = None
             self._t_odom, self._odom, self._ruido = None, None, {}
-            # con resultados_dir, los eventos también van a eventos.jsonl (de ahí salen vueltas.csv y pits.csv)
-            eventos = RegistroEventos(time.time, os.path.join(p['resultados_dir'], 'eventos.jsonl')) if p['resultados_dir'] else None
+            # eventos.jsonl: lo lee el tablero (tablero/nodo_tablero.py) y de ahí salen vueltas.csv y pits.csv.
+            # eventos_path manda; si no se da, con resultados_dir se escribe en <resultados_dir>/eventos.jsonl
+            ruta_eventos = p['eventos_path'] or (os.path.join(p['resultados_dir'], 'eventos.jsonl') if p['resultados_dir'] else '')
+            eventos = RegistroEventos(time.time, ruta_eventos) if ruta_eventos else None
+            if eventos is not None and eventos.error_escritura:
+                self.get_logger().error(f"no se puede escribir {ruta_eventos}: {eventos.error_escritura}")
             self.fsm = MaquinaPit(Mision(cfg_mision), mov, cfg_acople, self.calibrador, medidor, self, self, time.monotonic,
-                                  time.time, self._odom_ok, eventos)
+                                  time.time, self._odom_ok, eventos, bool(p['esperar_iniciar']))
             self._ultimo = None
             self._dock, self._t_dock = None, 0.0
             for tipo, clave, cb, qos in ((Odometry, 'odom', self._on_odom, qos_profile_sensor_data),
@@ -112,6 +117,9 @@ def _clase_nodo():
                 self.create_subscription(tipo, p[f'{clave}_topic'], cb, qos)
             self.create_service(Trigger, '~/reiniciar', self._srv_reiniciar)
             self.create_service(Trigger, '~/parar', self._srv_parar)
+            # órdenes del tablero
+            for nombre in ('iniciar', 'reset_carrito', 'reiniciar_vuelta'):
+                self.create_service(Trigger, f'~/{nombre}', self._srv_orden(nombre))
             self.create_timer(1.0 / p['hz'], self._tick)
             self.create_timer(1.0 / p['telemetria_hz'], self._telemetria)
 
@@ -239,6 +247,16 @@ def _clase_nodo():
             respuesta.success = True
             respuesta.message = json.dumps(self.fsm.instantanea())
             return respuesta
+
+        # Servicio de una orden del tablero (llama al método del mismo nombre)
+        def _srv_orden(self, nombre):
+            def atender(peticion, respuesta):
+                respuesta.success = bool(getattr(self.fsm, nombre)())
+                respuesta.message = json.dumps(self.fsm.instantanea())
+                if respuesta.success:
+                    self.pub['estado'].publish(String(data=respuesta.message))
+                return respuesta
+            return atender
 
         # Ciclo de 20 Hz: avanza la máquina y publica dock y estado
         def _tick(self):

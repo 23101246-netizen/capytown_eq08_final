@@ -54,16 +54,35 @@ Por cada vuelta se espera un MP4 y un CSV con el número de vuelta en el nombre 
 
 ## Panel (`tablero/`)
 
-Página estática (sin dependencias) con los bloques de la referencia: Control, Cronometraje (vuelta n/4, última, mejor, delta y cuatro sectores con colores F1), Estaciones, Carrito, Banderas e intervenciones; más pits y precisión, evidencia y eventos recientes. Se actualiza cada 0.5 s y avisa si los datos tienen más de 3 s con la misión en marcha.
+El tablero corre en el Pi5 (`tablero/nodo_tablero.py`, puerto 8080) y se abre desde cualquier navegador de la red. No usa nada de internet. Se refresca cada 0.5 s (2 Hz). Cómo arrancarlo: [`tablero/README.md`](../tablero/README.md).
+
+### Los 6 bloques obligatorios (sección 8 de la guía)
+
+| Bloque | Qué muestra o hace | De dónde sale |
+|---|---|---|
+| **Control** | «Iniciar» (solo con turno y la misión en espera, con cuenta 3-2-1), Reset carrito, Reiniciar vuelta y un E-STOP rojo siempre visible arriba. Además, «Declarar intervención» (física, teleoperación, software) | Servicios de `maquina_pit`: `~/iniciar`, `~/parar`, `~/reset_carrito`, `~/reiniciar_vuelta`. El E-STOP además publica ceros en el tópico de mando (`cmd_topic`) al instante y mientras siga activo |
+| **Cronometraje** | Cronómetro corriendo, vuelta n/4, última, mejor, delta y los 4 sectores con colores F1 | `eventos.jsonl` (`metricas.py`). Morado: el mejor sector de la tanda; verde: mejor personal en ese momento; amarillo: más lento. Con solo nuestros datos, «tanda» es nuestra tanda |
+| **Estaciones** | E1 a E4: libre, acoplando, intercambiando, reintento o falla; tiempo de pit y error antes → después | Estado de la estación (`/granprix/estacion_estado`) + estado de la misión |
+| **Carrito** | Pieza a bordo, escalas de distancia y giro, v, ω, batería, latencia y video en vivo | `/odom`, `/battery` (tipo detectado al vuelo), la cámara (`/camera/image_raw` → MJPEG), latencia = ida y vuelta del navegador al Pi5 |
+| **Banderas** | Verde en carrera, amarilla en un reintento, roja con E-stop o bandera roja de Race Control, a cuadros al terminar | Calculada por el tablero (Race Control solo manda verde o roja) |
+| **Intervenciones** | Contador grande y bitácora con hora (desde el inicio), tipo y origen | Las acciones web cuentan 1 por clic **después del inicio** y se publican solas en `/granprix/evento` (`tipo: intervencion, subtipo: web`), que el puente lleva a `granprix/eqNN/evento`. «Iniciar» no cuenta. Reintentos, vueltas y fallas aparecen como «auto» y no cuentan |
+
+### Órdenes en la misión
+
+- «Iniciar»: con `esperar_iniciar` la máquina no arranca solo con el turno; espera esta orden.
+- «Reset carrito»: para, vuelve a E1 vuelta 1 sin pits y espera otro «Iniciar». Conserva turno, bandera y enlace. Las métricas del tablero empiezan de nuevo desde ahí; el cronómetro de la tanda no.
+- «Reiniciar vuelta»: para y vuelve a E1 de la **misma** vuelta; conserva los pits hechos y la tanda sigue contando. Una persona pone el carrito en E1, sin pieza, y pulsa «Iniciar». Los sectores de esa vuelta se cuentan desde el nuevo arranque.
+
+### Qué está verificado y qué no
+
+- **Simulado (con pruebas):** las reglas del tablero, el servidor HTTP, el ciclo turno → Iniciar → E-STOP → Reiniciar vuelta → Iniciar con la misión simulada, el nodo con un `rclpy` sustituto, y las órdenes en la máquina (una vuelta reiniciada se completa y sus sectores suman su tiempo). La página se revisó en Chromium (escritorio y móvil) sin errores de consola.
+- **Supuesto, por confirmar en el laboratorio:** que `/battery` venga en décimas de voltio (`bateria_escala: 0.1`; el panel muestra también el valor crudo); que el contenedor `ros2_dev` exponga el puerto 8080 (red del anfitrión); que la cámara publique `bgr8`, `rgb8` o `mono8`; que el puente del curso lleve `/granprix/evento` a MQTT; el `cmd_topic` asignado al equipo en `twist_mux`.
+- **Pendiente:** probarlo en el ROSCar real (nada se ejecutó con el robot) y cómo convive con el `tablero_web` base del curso cuando se publique (pregunta 3 al docente). El E-stop físico y el de Race Control siguen siendo los oficiales.
+- Cualquiera en la red del carrito puede pulsar los botones: no hay contraseña.
+
+### Modo archivo (sin servidor)
 
 ```bash
 python3 tablero/datos_simulados.py [--escenario normal|aprendiendo|falla] [--hasta-s 200] [--evidencia bag_vacio,video_truncado]
-# abrir tablero/panel.html con doble clic (usa datos/datos.js), o:
-python3 tablero/datos_simulados.py --vivo --velocidad 20 &   # reescribe datos.json cada 0.5 s
-cd tablero && python3 -m http.server 8080                    # y abrir http://localhost:8080/panel.html
+# abrir tablero/panel.html con doble clic: muestra los datos, pero los botones no mandan órdenes
 ```
-
-- **Es un prototipo de solo lectura.** Los botones (Iniciar, Reset carrito, Reiniciar vuelta, **E-STOP**) solo envían una orden con `?api=URL` (`POST URL/orden {"orden": "..."}`); ese contrato es **provisional** y no existe todavía en el tablero base del curso. Sin API el panel lo dice en pantalla. **El E-stop real es el físico y el del curso**, no este botón.
-- Batería, latencia y video no salen de nuestros eventos: aparecen como «—» (el video lo da el tablero base). Los datos simulados llevan `fuente: "simulado"` y el panel muestra «DATOS SIMULADOS».
-- Una prueba comprueba que cada clave que lee `panel.js` existe en lo que genera `datos_simulados.py`. El JavaScript se revisó con un navegador (escritorio y móvil, sin errores de consola), pero **no hay pruebas automáticas del JavaScript**.
-- Para el día de la tanda hace falta decidir cómo se integra con el tablero base del curso (FastAPI en el Pi5, puerto 8080) y quién alimenta `datos.json`.

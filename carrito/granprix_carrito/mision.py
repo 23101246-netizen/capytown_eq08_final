@@ -154,6 +154,13 @@ class Mision:
         self.pits: List[RegistroPit] = []
         self.vueltas: List[VueltaCerrada] = []
 
+    # Vuelve a E1 de la vuelta actual; los pits hechos se conservan
+    def reiniciar_vuelta(self) -> None:
+        self._i = 0
+        self.completa = False
+        self.t_inicio_vuelta = None
+        self._validos = []
+
     # Estación actual
     @property
     def estacion(self) -> int:

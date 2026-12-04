@@ -31,12 +31,13 @@ def setUpModule():
     for nombre in ('estacion_falsa', 'camara_apriltag_node', 'nodo_reset_pose', 'tag_emulado'):
         NODOS[nombre] = importlib.import_module(f'carrito.nodos.{nombre}')
     NODOS['adaptador'] = importlib.import_module('carrito.granprix_carrito.adaptador_ros')
+    NODOS['tablero'] = importlib.import_module('tablero.nodo_tablero')
 
 
 # Desinstala el rclpy falso
 def tearDownModule():
     rf.desinstalar(*(f'carrito.nodos.{n}' for n in ('estacion_falsa', 'camara_apriltag_node', 'nodo_reset_pose', 'tag_emulado')),
-                   'carrito.granprix_carrito.adaptador_ros')
+                   'carrito.granprix_carrito.adaptador_ros', 'tablero.nodo_tablero')
 
 
 # Convierte un texto a bool, número o texto
@@ -125,9 +126,10 @@ class TestOrdenes(unittest.TestCase):
     def test_cada_parametro_existe_en_su_nodo(self):
         propios = {'estacion_falsa': NODOS['estacion_falsa'].PARAMETROS, 'camara': NODOS['camara_apriltag_node'].PARAMETROS,
                    'reset': NODOS['nodo_reset_pose'].PARAMETROS, 'tag_emulado': NODOS['tag_emulado'].PARAMETROS,
-                   'mision': NODOS['adaptador'].PARAMETROS}
+                   'mision': NODOS['adaptador'].PARAMETROS, 'tablero': NODOS['tablero'].PARAMETROS}
         casos = (ar.procesos('pc', carpeta='/tmp/x', mision_yaml='m.yaml'), ar.procesos('robot', carpeta='/tmp/x', con_estacion_falsa=True,
-                                                                                       mision_yaml='m.yaml', **ROBOT))
+                                                                                       mision_yaml='m.yaml', **ROBOT),
+                 ar.procesos('robot', carpeta='/tmp/x', mision_yaml='m.yaml', con_tablero=True, **ROBOT))
         for lista in casos:
             for p in lista:
                 desconocidos = set(parametros(p)) - set(propios[p.nombre])
@@ -148,6 +150,15 @@ class TestOrdenes(unittest.TestCase):
         self.assertIn('/cmd_vel', publicados['mision'])  # perfil simulado: el del simulador del docente
         self.assertIn('/tag/pose', publicados['tag_emulado'])
         self.assertIn('/granprix/turno', publicados['estacion_falsa'])
+
+    # Verifica: con --tablero la misión espera «Iniciar» y ambos usan el mismo eventos.jsonl y el mismo mando
+    def test_con_tablero(self):
+        lista = por_nombre(ar.procesos('robot', carpeta='/tmp/x', con_tablero=True, puerto_tablero=8081, **ROBOT))
+        m, t = parametros(lista['mision']), parametros(lista['tablero'])
+        self.assertEqual((m['esperar_iniciar'], m['eventos_path']), (True, '/tmp/x/resultados/eventos.jsonl'))
+        self.assertEqual((t['eventos_path'], t['cmd_topic'], t['puerto']), (m['eventos_path'], m['cmd_topic'], 8081))
+        self.assertEqual(ar.procesos('robot', carpeta='/tmp/x', con_tablero=True, **ROBOT)[-1].nombre, 'mision')  # la misión, al final
+        self.assertNotIn('tablero', por_nombre(ar.procesos('robot', carpeta='/tmp/x', **ROBOT)))
 
     # Verifica: los parametros de robot sin marcos medidos no arrancan la mision
     def test_los_parametros_de_robot_sin_marcos_medidos_no_arrancan_la_mision(self):

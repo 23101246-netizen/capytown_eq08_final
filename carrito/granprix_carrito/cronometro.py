@@ -37,6 +37,9 @@ def vueltas_desde_eventos(eventos: Sequence[Evento]) -> List[VueltaTiempo]:
             pits[(e.datos.get('vuelta'), e.datos.get('estacion'))] = e.datos
         elif e.tipo == 'vuelta':
             cierres.append(e)
+        elif e.tipo == 'orden' and e.datos.get('orden') == 'reiniciar_vuelta':
+            for k in [k for k in llegadas if k[0] == e.vuelta]:  # la vuelta empieza de nuevo
+                del llegadas[k]
     out = []
     for c in cierres:
         n, t_ini, t_fin = c.datos.get('numero'), c.datos.get('t_inicio'), c.datos.get('t_fin')

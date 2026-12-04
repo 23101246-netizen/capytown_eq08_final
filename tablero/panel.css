@@ -26,3 +26,32 @@ td.morado{background:color-mix(in srgb,var(--morado) 30%,transparent);font-weigh
 .lista{list-style:none;margin:.6rem 0 0;padding:0;max-height:16rem;overflow:auto}.lista li{padding:.15rem 0;border-bottom:1px solid var(--borde)}
 .lista .FALLA{color:var(--mal)}.lista .AVISO{color:var(--aviso)}.lista .OK{color:var(--ok)}
 @media (max-width:520px){main{padding:.6rem;gap:.6rem}header{padding:.6rem}.estop{margin-left:0}}
+/* Marcador, banderas, estaciones, cuenta regresiva y video */
+.marcador{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;max-width:1400px;margin:1rem auto 0;padding:0 1rem}
+.marcador>div{background:var(--card);border:1px solid var(--borde);border-radius:10px;padding:.6rem 1rem;text-align:center}
+.marcador .etq{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--tenue)}
+.marcador b{font-size:2rem;font-variant-numeric:tabular-nums}
+.bandera-chip{padding:.2rem .8rem;border-radius:6px;font-weight:700;border:1px solid var(--borde)}
+.b-verde{background:#1a7f37;color:#fff}.b-amarilla{background:#e3b341;color:#1b1f24}.b-roja{background:#cf222e;color:#fff}
+.b-cuadros{color:#fff;text-shadow:0 0 3px #000;background:repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/14px 14px}
+.b-txt-verde{color:var(--ok)}.b-txt-amarilla{color:var(--aviso)}.b-txt-roja{color:var(--mal)}.b-txt-cuadros{color:var(--fg)}
+.estop{font-size:1.15rem;padding:.7rem 1.6rem;box-shadow:0 0 0 3px color-mix(in srgb,var(--mal) 35%,transparent)}
+.estop.activo-estop{animation:parpadeo 1s steps(2) infinite}
+@keyframes parpadeo{50%{opacity:.55}}
+button.primario{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:700}
+.declarar{margin-top:.6rem}
+select{font:inherit;padding:.4rem;border-radius:8px;border:1px solid var(--borde);background:var(--card);color:var(--fg)}
+.cuenta{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:30vmin;font-weight:800;color:#fff;background:rgba(0,0,0,.6);z-index:5}
+.cuenta[hidden]{display:none}
+.est .est-estado{font-weight:700;text-transform:uppercase;font-size:.75rem;color:var(--fg)}
+.est.e-acoplando{border-color:var(--azul)}.est.e-intercambiando{border-color:var(--morado)}
+.est.e-reintento{border-color:var(--aviso);background:color-mix(in srgb,var(--aviso) 12%,transparent)}
+.est.e-falla{border-color:var(--mal);background:color-mix(in srgb,var(--mal) 12%,transparent)}
+.contador{display:flex;align-items:baseline;gap:.8rem}.contador b{font-size:3.2rem;line-height:1}
+.lista li.suma{font-weight:600;color:var(--mal)}.lista li .tipo{float:right;color:var(--tenue);font-size:.8rem}
+.video{background:#000;border-radius:8px;min-height:120px;display:flex;align-items:center;justify-content:center;margin-bottom:.6rem;overflow:hidden}
+.video img{width:100%;display:block}.video .tenue{color:#aaa}
+.leyenda{font-size:.8rem;margin:.5rem 0 0}.leyenda .morado{color:var(--morado)}.leyenda .verde{color:var(--ok)}.leyenda .amarillo{color:var(--aviso)}
+@media (max-width:620px){.marcador{grid-template-columns:repeat(2,1fr)}.marcador b{font-size:1.5rem}}
+.video img[hidden],.video [hidden]{display:none}
+.tabla{overflow-x:auto}.tabla th,.tabla td{padding:.25rem .3rem;font-size:.8rem;white-space:nowrap}

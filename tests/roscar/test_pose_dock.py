@@ -114,6 +114,17 @@ class TestMontaje(Base):
         self.assertIn('yaw_deg: 1.5', out)
         self.assertIn('inclinacion_deg: 0', out)
 
+    # Verifica: --json acepta la ruta del archivo que deja medir_tag.py (así lo usa docs/guion_laboratorio.md)
+    def test_json_desde_archivo(self):
+        verdad = Pose2D(0.11, -0.015, math.radians(1.5))
+        x, y, z, dth, _ = tag_visto(desde_grados(0, 0, 0), verdad, TAG)
+        ruta = Path(self.dir.name) / 'tag_sobre_cruz.json'
+        ruta.write_text(json.dumps({'aceptada': True, 'id': 2, 'x_m': x, 'y_m': y, 'z_m': z, 'dth_deg': dth}) + '\n',
+                        encoding='utf-8')
+        rc, out, _ = correr('montaje', '--tag-en-dock', '0.38,0,0', '--json', str(ruta))
+        self.assertEqual(rc, 0)
+        self.assertIn('x_m: 0.110', out)
+
     # Verifica: el resultado se pega en marcos yaml y carga
     def test_el_resultado_se_pega_en_marcos_yaml_y_carga(self):
         med = self.medicion(desde_grados(0, 0, 0))

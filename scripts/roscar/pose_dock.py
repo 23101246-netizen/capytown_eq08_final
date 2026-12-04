@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import math
 import sys
 from pathlib import Path
@@ -29,7 +30,7 @@ def construir_parser():
 
     # Opciones de la medición del tag
     def medicion(q):
-        q.add_argument('--json', help='salida de medir_tag.py (si no se da y no hay --x-m, se lee de la entrada estándar)')
+        q.add_argument('--json', help='archivo (o texto) JSON de medir_tag.py; si no se da y no hay --x-m, se lee de la entrada estándar')
         for k in ('x-m', 'y-m', 'z-m', 'dth-deg'):
             q.add_argument(f'--{k}', type=float)
         q.add_argument('--estacion', type=int, help='1 a 4; por defecto el id del tag')
@@ -51,7 +52,12 @@ def _leer(a):
         d = {'aceptada': True, 'id': a.estacion, 'x_m': a.x_m, 'y_m': a.y_m, 'z_m': a.z_m, 'dth_deg': a.dth_deg}
     else:
         try:
-            d = json.loads(a.json if a.json else sys.stdin.read())
+            if a.json and os.path.isfile(a.json):  # la guía pasa la ruta del archivo de medir_tag.py
+                with open(a.json, encoding='utf-8') as f:
+                    texto = f.read()
+            else:
+                texto = a.json if a.json else sys.stdin.read()
+            d = json.loads(texto)
         except ValueError as e:
             raise ValueError(f'la medición no es un JSON válido: {e}')
         if a.estacion is not None:

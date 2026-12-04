@@ -119,3 +119,18 @@ El giro con `kp` 1.0 y `kd` 0.6 se probó en el robot real (13-nov-2026, 91° co
 salen del análisis del RC-1: **nunca se probaron en el robot**. En simulación (con retardo de `/odom` de hasta
 0.65 s, zona muerta y sesgo de motores) el cuadrado cerrado termina siempre con cierre ≤ 3 cm; la simulación **no**
 tiene patinaje en las esquinas, que en el RC-1 dominó el error real: medir siempre con cinta y transportador.
+
+### Calibrar los giros y leer el CSV (v0.8, 4-dic)
+
+Se unió lo de `sebas/ajuste-cuadrado` con la convención de v0.7 (`escala_giro` = giro real / giro de `/odom`):
+
+| Paso | Comando | Qué da |
+|---|---|---|
+| 1 | `cuadrado.py --solo-giros --yaw imu` | 4 × 90° en el sitio con el giroscopio; al final imprime la escala real/odom de ese piso |
+| 2 | `cuadrado.py --lado 0.8 --yaw imu` | El cuadrado de una baldosa sin depender del patinaje |
+| 3 | `analizar_cuadrado.py CSV` | Giro de cada esquina, error lateral de cada lado y, si el CSV es de `--yaw imu`, la escala real/odom de cada esquina (avisa si varía más de 2 %: es patinaje) |
+| 3b | `analizar_cuadrado.py CSV --angulo-final-deg A` | Para un CSV en modo odom: escala con el ángulo final medido con transportador (+ = giró de más) |
+
+`--tol-yaw-deg` cambia la tolerancia del giro (2° por defecto). `--simular --sim-patinaje 1.06 1.02 1.08 1.04` prueba
+el patinaje distinto por esquina sin robot: con el lado de 0.8 m el modo odom cierra a ~15 cm y 18°, con `--yaw imu` a
+~1 cm (simulado, 4-dic). En el robot: **pendiente**.

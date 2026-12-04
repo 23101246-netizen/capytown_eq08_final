@@ -39,7 +39,7 @@ def limitar(v, lo, hi):
 @dataclass
 class Parametros:
     modo: str = 'cerrado'      # cerrado | abierto
-    lado_m: float = 2.0        # largo de cada lado
+    lado_m: float = 2.0        # largo de cada lado (0 = solo giros en el sitio, para medir escala_giro)
     lados: int = 4             # lados (y giros) del recorrido
     sentido: int = 1           # +1 gira a la izquierda (antihorario), -1 a la derecha
     v: float = 0.10            # m/s en las rectas
@@ -77,7 +77,7 @@ class Parametros:
             raise ValueError('modo debe ser cerrado o abierto')
         if self.sentido not in (1, -1):
             raise ValueError('sentido debe ser 1 (izquierda) o -1 (derecha)')
-        if not 0 < self.lado_m <= 3.0:
+        if not 0 <= self.lado_m <= 3.0:
             raise ValueError('lado_m debe estar entre 0 y 3 m')
         if not 1 <= self.lados <= 8:
             raise ValueError('lados debe estar entre 1 y 8')
@@ -91,6 +91,8 @@ class Parametros:
             raise ValueError('linea debe ser inicio o ideal')
         if not 0.8 <= self.escala_giro <= 1.2:
             raise ValueError('escala_giro debe estar entre 0.8 y 1.2')
+        if not 0.5 <= self.tol_yaw_deg <= 10.0:
+            raise ValueError('tol_yaw_deg debe estar entre 0.5 y 10 grados')
         if not 0 < self.w_lat_max <= self.w_max or not 0 <= self.anticipo_m <= 0.05:
             raise ValueError('w_lat_max debe estar en (0, w_max] y anticipo_m entre 0 y 0.05 m')
         for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'i_lim', 'frenado_m', 'pausa_s', 'asentar_s'):
@@ -350,8 +352,10 @@ def argumentos(argv=None):
     a.add_argument('--sentido', choices=['izquierda', 'derecha'], default='izquierda')
     a.add_argument('--velocidad', type=float, default=d.v, help=f'm/s (máx. {V_MAX_RETO})')
     a.add_argument('--w-max', type=float, default=d.w_max, help=f'rad/s (máx. {W_MAX_RETO})')
-    for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'w_min', 'cd', 'ca'):
+    for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'w_min', 'cd', 'ca', 'tol_yaw_deg'):
         a.add_argument('--' + n.replace('_', '-'), type=float, default=getattr(d, n))
+    a.add_argument('--solo-giros', action='store_true',
+                   help='gira --lados veces 90° en el sitio sin avanzar (para medir escala_giro con transportador)')
     a.add_argument('--linea', choices=['inicio', 'ideal'], default=d.linea,
                    help='inicio: cada lado parte de donde quedó el robot; ideal: pasa por la esquina ideal')
     a.add_argument('--escala-giro', type=float, default=d.escala_giro,
@@ -367,12 +371,14 @@ def argumentos(argv=None):
     a.add_argument('--topic-odom', default='/odom')
     a.add_argument('--solo-calculo', action='store_true', help='muestra el plan sin ROS y sin mover nada')
     a.add_argument('--simular', action='store_true', help='corre con un robot simulado (sin ROS) y muestra el cierre')
+    a.add_argument('--sim-patinaje', type=float, nargs='+', default=[1.0],
+                   help='con --simular: giro real/giro de /odom en cada esquina (p. ej. 1.06 1.02 1.08 1.04)')
     o = a.parse_args(argv)
-    p = Parametros(modo=o.modo, lado_m=o.lado, lados=o.lados, sentido=1 if o.sentido == 'izquierda' else -1,
+    p = Parametros(modo=o.modo, lado_m=0.0 if o.solo_giros else o.lado, lados=o.lados, sentido=1 if o.sentido == 'izquierda' else -1,
                    v=o.velocidad, w_max=o.w_max, w_giro=min(d.w_giro, o.w_max), kp=o.kp, ki=o.ki, kd=o.kd,
                    kp_yaw=o.kp_yaw, ki_yaw=o.ki_yaw, kd_yaw=o.kd_yaw, w_min=o.w_min, cd=o.cd, ca=o.ca,
                    v_min=min(d.v_min, o.velocidad), linea=o.linea, escala_giro=o.escala_giro,
-                   w_lat_max=min(o.w_lat_max, o.w_max))
+                   w_lat_max=min(o.w_lat_max, o.w_max), tol_yaw_deg=o.tol_yaw_deg)
     try:
         p.validar()
     except ValueError as e:
@@ -619,7 +625,7 @@ def main(argv=None):
         print('SOLO CÁLCULO. No se enviaron comandos ROS.')
         return 0
     if o.simular:
-        c, r = simular(p)
+        c, r = simular(p, RobotSimulado(patinaje_giro=o.sim_patinaje), usar_imu=o.yaw == 'imu')
         cierre = c.cierre(r.x, r.y, r.yaw)
         print(f'Simulado: {c.estado} en {c.t:.1f} s; cierre real {cierre[0] * 100:.1f} cm y {math.degrees(cierre[1]):.1f}°'
               + (f' ({c.motivo})' if c.motivo else ''))

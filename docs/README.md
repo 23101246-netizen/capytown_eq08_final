@@ -7,6 +7,8 @@ Qué hay y cuándo leerlo. Los documentos están agrupados por lo que se necesit
 |---|---|
 | [`../README.md`](../README.md) | Página de entrada: equipo, datos, resumen del reto, circuito, pit, rúbrica y estado |
 | [`arquitectura.md`](arquitectura.md) | Cómo encaja el código del equipo con la arquitectura del curso, dependencias entre paquetes, flujos y adaptadores pendientes |
+| [`informe.md`](informe.md) | **Borrador del informe de 2 páginas** (se completa después de la carrera) |
+| [`prediccion_firmada.md`](prediccion_firmada.md) | Borrador de la predicción firmada: reintentos y tiempo por vuelta, y de dónde salen |
 
 ## Para preparar el entorno y correr las pruebas
 | Documento | Qué contiene |

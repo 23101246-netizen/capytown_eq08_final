@@ -6,17 +6,11 @@ Qué hay y cuándo leerlo. Los documentos están agrupados por lo que se necesit
 | Documento | Qué contiene |
 |---|---|
 | [`../README.md`](../README.md) | Página de entrada: equipo, datos, resumen del reto, circuito, pit, rúbrica y estado |
-| [`referencia_del_reto.md`](referencia_del_reto.md) | El detalle del reto: reglas, pit, reparto de módulos, intervenciones, tópicos MQTT, evidencia, rúbrica, antecedentes, riesgos y preguntas abiertas al docente |
-| [`desarrollo_realizado.md`](desarrollo_realizado.md) | **Registro de todo lo construido**: estado de cada pieza, evidencia, hallazgos con cifras, errores corregidos, qué falta |
 | [`arquitectura.md`](arquitectura.md) | Cómo encaja el código del equipo con la arquitectura del curso, dependencias entre paquetes, flujos y adaptadores pendientes |
-| [`requerimientos.md`](requerimientos.md) | Cada requisito del reto, qué lo cubre, qué prueba lo comprueba y en qué estado está |
-| [`contexto_analisis.md`](contexto_analisis.md) | Análisis de los repositorios previos, del HTML oficial y del repositorio del docente |
-| [`../contexto_division_reto_final.md`](../contexto_division_reto_final.md) | División del trabajo del equipo (v1.3): bloques, dependencias, plan por ventanas |
 
 ## Para preparar el entorno y correr las pruebas
 | Documento | Qué contiene |
 |---|---|
-| [`entorno_desarrollo.md`](entorno_desarrollo.md) | PC, Race Control, WSL2/ROS 2, Pi5 y Jetson: qué está verificado |
 | [`configuracion.md`](configuracion.md) | Los seis archivos YAML, qué valores son reales, supuestos o placeholders, y qué no se creó y por qué |
 
 ## Para el día de laboratorio con el ROSCar
@@ -48,7 +42,7 @@ Qué hay y cuándo leerlo. Los documentos están agrupados por lo que se necesit
 | [`../estacion/README.md`](../estacion/README.md) | Estrategia de cambio, supuestos, hallazgo de tiempo y cómo enseñar las poses |
 
 ## Referencias externas
-- [`../vendor/README.md`](../vendor/README.md): copia fija del repositorio del docente; su documentación está en `vendor/granprix/docs/arquitectura/00`–`04`.
+- [`../vendor/granprix/README.md`](../vendor/granprix/README.md): copia fija del repositorio del docente; su documentación está en `vendor/granprix/docs/arquitectura/00`–`04`.
 
 ## Convención
 Todo documento marca lo que es **verificado** (con pruebas), **simulado**, **sin verificar** o **supuesto**. Una prueba simulada no demuestra precisión, tiempo ni seguridad física.

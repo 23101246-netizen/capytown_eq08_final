@@ -9,7 +9,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]  # raíz del repositorio
 sys.path.insert(0, str(RAIZ))
-sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar_v01'))  # mensajes_contrato.py: constructores del contrato
+sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar'))  # mensajes_contrato.py: constructores del contrato
 
 from carrito.granprix_carrito.gestor_reset import dth_de_cuaternion, yaw_de_cuaternion
 

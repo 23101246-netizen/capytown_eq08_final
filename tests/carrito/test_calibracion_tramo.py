@@ -10,7 +10,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]  # raíz del repositorio
 sys.path.insert(0, str(RAIZ))
-sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar_v01'))
+sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar'))
 from carrito.granprix_carrito import calibracion_tramo as ct
 from carrito.granprix_carrito.acople import ConfigAcople, ResultadoAcople, acoplar
 from carrito.granprix_carrito.calibracion import EstimadorEscalas

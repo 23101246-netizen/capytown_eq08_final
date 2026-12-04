@@ -9,7 +9,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]  # raíz del repositorio
 sys.path.insert(0, str(RAIZ))
-sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar_v01'))
+sys.path.insert(0, str(RAIZ / 'scripts' / 'roscar'))
 sys.path.insert(0, str(RAIZ / 'vendor' / 'granprix' / 'pc-race'))
 import mensajes_contrato as mc
 from comun.yaml_estricto import ErrorYaml

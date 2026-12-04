@@ -1,6 +1,6 @@
 # Arquitectura del código del equipo
 
-Cómo está organizado lo que se construyó y cómo encaja con la arquitectura del curso (`vendor/granprix/docs/arquitectura/00`–`04`, que **manda** sobre el HTML). Lo que es del curso no se reescribe aquí. Estado de cada pieza en [`desarrollo_realizado.md`](desarrollo_realizado.md).
+Cómo está organizado lo que se construyó y cómo encaja con la arquitectura del curso (`vendor/granprix/docs/arquitectura/00`–`04`, que **manda** sobre el HTML). Lo que es del curso no se reescribe aquí.
 
 ## 1. Principios de diseño
 

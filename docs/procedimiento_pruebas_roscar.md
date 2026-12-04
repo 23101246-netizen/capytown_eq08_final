@@ -2,7 +2,7 @@
 
 Recopila lo que **ya funcionó** en el ROSCar 4 en los retos anteriores. No sustituye la verificación en el robot asignado al GranPrix: cada paso debe comprobarse antes de fiarse de él.
 
-Fuentes: `RC-0_MicroRos_Pi5` (`README.md`, `setup_log.txt`, `scripts/`) y RC-1, rama `claude/sleepy-knuth-kc6wex`, archivo `docs/rc1_g8/avance_parteE.txt` (sección 4). Copias del código usado: `scripts/historicos/`.
+Fuentes: `RC-0_MicroRos_Pi5` (`README.md`, `setup_log.txt`, `scripts/`) y RC-1 ([`Harold855/microrospi5-sim_capytown_G8`](https://github.com/Harold855/microrospi5-sim_capytown_G8)), archivo `docs/rc1_g8/avance_parteE.txt` (sección 4). Copias del código usado: `scripts/historicos/`.
 
 ## 1. Antes de encender
 - Batería ≥ 70 (valor crudo de `/battery`; la unidad no está confirmada). Con la batería agotada el Pi se apaga y se pierden la hora y el bringup.

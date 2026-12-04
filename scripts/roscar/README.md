@@ -105,3 +105,18 @@ El giro con `kp` 1.0 y `kd` 0.6 se probó en el robot real (13-nov-2026, 91° co
 salen del análisis del RC-1: **nunca se probaron en el robot**. En simulación (con retardo de `/odom` de hasta
 0.65 s, zona muerta y sesgo de motores) el cuadrado cerrado termina siempre con cierre ≤ 3 cm; la simulación **no**
 tiene patinaje en las esquinas, que en el RC-1 dominó el error real: medir siempre con cinta y transportador.
+
+### Si el cuadrado no cierra y la última recta se va hacia el lado del giro (v0.6)
+
+El control sigue a `/odom`. Si `/odom` cuenta cada giro un poco corto (por ejemplo `b_eff` 1 % grande), cada esquina
+real sale de más (≈ 91° en vez de 90°), el error se suma (3° en la última recta) y el robot se va unos 10 cm hacia
+adentro aunque `/odom` diga que cerró. Un giro suelto de 91° parece "bien" con transportador.
+
+1. `cuadrado.py --solo-giros`: gira 4 × 90° en el sitio. Medir con transportador cuánto giró de más (+) o de menos (−).
+2. `analizar_cuadrado.py CSV --angulo-final-deg A`: propone `--escala-giro` (grados de `/odom` por grado real) y el
+   `b_eff` equivalente. También acepta `--deriva-ultima-cm` (estimación, supone el mismo error en cada esquina).
+3. `cuadrado.py --escala-giro X`: cada esquina pide a `/odom` 90°·X. Medir el cierre con cinta.
+
+Simulado (`--simular --sim-escala-odom 0.989`): sin ajuste cierra a 10.7 cm y 3.8°; con `--escala-giro 0.989`, a
+1.2 cm y −0.1°. En el robot: **pendiente**. Si dos corridas de `--solo-giros` difieren en más de 1°, el error no es de
+escala sino de patinaje, y `escala_giro` no lo arregla.

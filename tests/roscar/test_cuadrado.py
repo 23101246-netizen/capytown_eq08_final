@@ -87,6 +87,85 @@ class TestCuadrado(unittest.TestCase):
                 cu.Parametros(**kw).validar()
 
 
+# Corre el cuadrado simulado y escribe el CSV con las mismas columnas que correr_ros
+def csv_simulado(ruta, p, robot, dt=0.05):
+    import csv
+    c, odom = cu.Cuadrado(p), robot.paso(0, 0, dt)
+    with open(ruta, 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(['t', 'x', 'y', 'yaw_deg', 'v', 'w', 'e_lat_cm', 'e_yaw_deg', 'estado', 'lado'])
+        while not c.terminado and robot.t < 400:
+            v, om, info = c.paso(*odom, dt)
+            odom = robot.paso(v, om, dt)
+            w.writerow([c.t, odom[0], odom[1], math.degrees(odom[2]), v, om, info.e_lat * 100,
+                        math.degrees(info.e_yaw), info.estado, info.lado])
+    for _ in range(20):
+        robot.paso(0, 0, dt)
+    return c
+
+
+# Pruebas de escala_giro: /odom que cuenta mal los giros (b_eff un poco grande) y su corrección
+class TestEscalaGiro(unittest.TestCase):
+    # Verifica (simulado): si /odom cuenta 1.1 % de menos, el cuadrado real no cierra y se va hacia el giro,
+    # aunque /odom crea que cerró; con escala_giro igual a ese error vuelve a cerrar
+    def test_deriva_y_correccion(self):
+        for sentido in (1, -1):
+            p = cu.Parametros(sentido=sentido)
+            c, r = cu.simular(p, cu.RobotSimulado(escala_odom_yaw=0.989))
+            d, a = cu.cierre_real(p, r)
+            self.assertLess(c.cierre(*r.odom[:3])[0], 0.03)       # /odom cree que cerró
+            self.assertGreater(d, 0.08, sentido)                     # en el piso no
+            self.assertGreater(math.degrees(a) * sentido, 3.0)       # giró de más, hacia el lado del giro
+            p = cu.Parametros(sentido=sentido, escala_giro=0.989)
+            c, r = cu.simular(p, cu.RobotSimulado(escala_odom_yaw=0.989))
+            d, a = cu.cierre_real(p, r)
+            self.assertEqual(c.estado, 'FIN')
+            self.assertLess(d, 0.03, sentido)
+            self.assertLess(abs(math.degrees(a)), 1.0, sentido)
+
+    # Verifica: --solo-giros gira en el sitio sin avanzar
+    def test_solo_giros(self):
+        o, p = cu.argumentos(['--solo-giros', '--solo-calculo'])
+        self.assertEqual(p.lado_m, 0.0)
+        c, r = cu.simular(p, cu.RobotSimulado(escala_odom_yaw=0.989))
+        self.assertEqual(c.estado, 'FIN')
+        self.assertLess(math.hypot(r.x, r.y), 0.01)
+        self.assertAlmostEqual(math.degrees(r.yaw), 360 / 0.989 - 360, delta=1.0)
+
+    # Verifica: escala_giro fuera de 0.9-1.1 se rechaza
+    def test_escala_invalida(self):
+        for e in (0.8, 1.2, float('nan')):
+            with self.assertRaises(ValueError):
+                cu.Parametros(escala_giro=e).validar()
+
+    # Verifica (simulado): analizar_cuadrado.py recupera la escala con el ángulo final o con la deriva medidos
+    def test_analizador(self):
+        import tempfile
+        import analizar_cuadrado as an
+        with tempfile.TemporaryDirectory() as tmp:
+            for solo_giros in (True, False):
+                p = cu.Parametros(lado_m=0.0 if solo_giros else 2.0)
+                robot = cu.RobotSimulado(escala_odom_yaw=0.989)
+                ruta = Path(tmp) / 'c.csv'
+                csv_simulado(ruta, p, robot)
+                r = an.resumir(an.leer(ruta))
+                self.assertEqual(len(r['giros']), 4)
+                angulo = math.degrees(cu.envolver(robot.yaw))
+                prop = an.proponer(r, angulo_final_deg=angulo)
+                self.assertAlmostEqual(prop['escala'], 0.989, delta=0.003)
+                texto = an.informe(r, prop)
+                self.assertIn('--escala-giro 0.98', texto)
+                if not solo_giros:
+                    self.assertIn('siguió la línea', texto)
+                    # deriva real de la última recta, hacia adentro del cuadrado (izquierda)
+                    deriva = robot.x * 100  # al final la recta va hacia -y; x>0 es a la izquierda de esa recta
+                    prop = an.proponer(r, deriva_ultima_cm=deriva)
+                    self.assertAlmostEqual(prop['escala'], 0.989, delta=0.006)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(an.main([str(ruta), '--angulo-final-deg', '4']), 0)
+                self.assertEqual(an.main([str(Path(tmp) / 'no_existe.csv')]), 2)
+
+
 # Pruebas de la línea de comandos y del lanzador
 class TestComandos(unittest.TestCase):
     # Verifica: solo cálculo y simular no tocan ROS

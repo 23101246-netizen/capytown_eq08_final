@@ -10,6 +10,11 @@
 # Las esquinas y los rumbos se calculan una vez desde la pose inicial: el error de un lado no se arrastra al siguiente
 # según /odom. Lo que /odom no ve (patinaje en las esquinas) se mide con cinta al final.
 #
+# escala_giro (v0.6): grados que marca /odom por cada grado que el robot gira de verdad. Si /odom se queda corta
+# (b_eff un poco grande), cada giro real sale de más, el error se suma esquina tras esquina y la última recta se va
+# hacia el lado del giro aunque /odom diga que todo está bien. Con escala_giro < 1 cada esquina pide a /odom
+# 90°·escala_giro y el robot gira 90° reales. Se mide con --solo-giros y analizar_cuadrado.py.
+#
 # Seguridad: límites del reto (0.20 m/s y 0.80 rad/s), pide escribir MOVER, cuenta atrás, frena si /odom se calla
 # y publica ceros al terminar o con Ctrl+C. Siempre alguien con la mano en el interruptor del robot.
 
@@ -39,7 +44,7 @@ def limitar(v, lo, hi):
 @dataclass
 class Parametros:
     modo: str = 'cerrado'      # cerrado | abierto
-    lado_m: float = 2.0        # largo de cada lado
+    lado_m: float = 2.0        # largo de cada lado (0 = solo giros en el sitio, para calibrar escala_giro)
     lados: int = 4             # lados (y giros) del recorrido
     sentido: int = 1           # +1 gira a la izquierda (antihorario), -1 a la derecha
     v: float = 0.10            # m/s en las rectas
@@ -64,6 +69,7 @@ class Parametros:
     pausa_s: float = 0.5       # ceros entre tramos (/odom llega con retardo)
     cd: float = 1.0            # escala de distancia real/comandada (lazo abierto)
     ca: float = 1.0            # escala de giro real/comandado (lazo abierto)
+    escala_giro: float = 1.0   # grados de /odom por grado real (lazo cerrado); < 1 si el robot gira de más
 
     # Comprueba que los valores tienen sentido y respetan el reto
     def validar(self):
@@ -71,7 +77,7 @@ class Parametros:
             raise ValueError('modo debe ser cerrado o abierto')
         if self.sentido not in (1, -1):
             raise ValueError('sentido debe ser 1 (izquierda) o -1 (derecha)')
-        if not 0 < self.lado_m <= 3.0:
+        if not 0 <= self.lado_m <= 3.0:
             raise ValueError('lado_m debe estar entre 0 y 3 m')
         if not 1 <= self.lados <= 8:
             raise ValueError('lados debe estar entre 1 y 8')
@@ -81,7 +87,10 @@ class Parametros:
             raise ValueError(f'w_max debe estar en (0, {W_MAX_RETO}] rad/s, w_giro en (0, w_max] y w_min en [0, w_max)')
         if not (0.5 <= self.cd <= 1.5 and 0.5 <= self.ca <= 1.5):
             raise ValueError('cd y ca deben estar entre 0.5 y 1.5')
-        for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'i_lim', 'frenado_m', 'pausa_s', 'asentar_s'):
+        if not (math.isfinite(self.escala_giro) and 0.9 <= self.escala_giro <= 1.1):
+            raise ValueError('escala_giro debe estar entre 0.9 y 1.1 (más del 10 % es otro problema: revisa b_eff)')
+        for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'i_lim', 'frenado_m', 'pausa_s', 'asentar_s',
+                  'tol_yaw_deg'):
             v = getattr(self, n)
             if not math.isfinite(v) or v < 0:
                 raise ValueError(f'{n} debe ser un número >= 0')
@@ -120,7 +129,8 @@ class Cuadrado:
     def _empezar(self, x, y, yaw):
         p = self.p
         self.inicio = (x, y, yaw)
-        self.rumbos = [envolver(yaw + i * p.sentido * math.pi / 2) for i in range(p.lados + 1)]
+        giro = p.sentido * math.pi / 2 * (p.escala_giro if p.modo == 'cerrado' else 1.0)
+        self.rumbos = [envolver(yaw + i * giro) for i in range(p.lados + 1)]
         self.esquinas = [(x, y)]
         for i in range(p.lados):
             cx, cy = self.esquinas[-1]
@@ -222,12 +232,14 @@ class Cuadrado:
             return 0.0, 0.0, Info('GIRA', self.lado - 1, 0.0, e)
         return 0.0, w, Info('GIRA', self.lado, 0.0, e)
 
-    # Error de cierre según /odom: distancia (m) y ángulo (rad) entre la pose final y la inicial
+    # Error al final: distancia (m) y ángulo (rad) entre la pose dada y la última esquina ideal (con 4 lados y
+    # escala_giro = 1 es la pose inicial). Con escala_giro != 1 la esquina ideal está en el marco de /odom: con la
+    # pose de /odom da lo que /odom cree; con la pose real del simulador (o medida con cinta) da el cierre real.
     def cierre(self, x, y, yaw):
         if self.inicio is None:
             return None
-        x0, y0, yaw0 = self.inicio
-        return math.hypot(x - x0, y - y0), envolver(yaw - yaw0)
+        x0, y0 = self.esquinas[-1]
+        return math.hypot(x - x0, y - y0), envolver(yaw - self.rumbos[-1])
 
 
 # Yaw de un cuaternión
@@ -245,18 +257,22 @@ def argumentos(argv=None):
     a.add_argument('--sentido', choices=['izquierda', 'derecha'], default='izquierda')
     a.add_argument('--velocidad', type=float, default=d.v, help=f'm/s (máx. {V_MAX_RETO})')
     a.add_argument('--w-max', type=float, default=d.w_max, help=f'rad/s (máx. {W_MAX_RETO})')
-    for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'w_min', 'cd', 'ca'):
+    for n in ('kp', 'ki', 'kd', 'kp_yaw', 'ki_yaw', 'kd_yaw', 'w_min', 'cd', 'ca', 'escala_giro', 'tol_yaw_deg'):
         a.add_argument('--' + n.replace('_', '-'), type=float, default=getattr(d, n))
+    a.add_argument('--solo-giros', action='store_true',
+                   help='gira en el sitio --lados veces 90° sin avanzar (para medir escala_giro con cinta en el piso)')
     a.add_argument('--csv', type=Path, default=None, help='por defecto experimentos/cuadrado/cuadrado_<modo>_<hora>.csv')
     a.add_argument('--topic-cmd', default='/cmd_vel')
     a.add_argument('--topic-odom', default='/odom')
     a.add_argument('--solo-calculo', action='store_true', help='muestra el plan sin ROS y sin mover nada')
     a.add_argument('--simular', action='store_true', help='corre con un robot simulado (sin ROS) y muestra el cierre')
+    a.add_argument('--sim-escala-odom', type=float, default=1.0,
+                   help='con --simular: grados que cuenta la /odom simulada por grado real (0.989 = 91° reales por 90°)')
     o = a.parse_args(argv)
-    p = Parametros(modo=o.modo, lado_m=o.lado, lados=o.lados, sentido=1 if o.sentido == 'izquierda' else -1,
+    p = Parametros(modo=o.modo, lado_m=0.0 if o.solo_giros else o.lado, lados=o.lados, sentido=1 if o.sentido == 'izquierda' else -1,
                    v=o.velocidad, w_max=o.w_max, w_giro=min(d.w_giro, o.w_max), kp=o.kp, ki=o.ki, kd=o.kd,
                    kp_yaw=o.kp_yaw, ki_yaw=o.ki_yaw, kd_yaw=o.kd_yaw, w_min=o.w_min, cd=o.cd, ca=o.ca,
-                   v_min=min(d.v_min, o.velocidad))
+                   escala_giro=o.escala_giro, tol_yaw_deg=o.tol_yaw_deg, v_min=min(d.v_min, o.velocidad))
     try:
         p.validar()
     except ValueError as e:
@@ -272,15 +288,19 @@ def plan(p):
     t = p.lados * (p.lado_m / p.v + math.pi / 2 / min(p.w_giro, p.w_max) + 2 * p.pausa_s)
     return (f'Cuadrado {p.modo}: {p.lados} lados de {p.lado_m:.2f} m, gira a la {lado}, v={p.v:.2f} m/s, '
             f'w_max={p.w_max:.2f} rad/s. Recta kp={p.kp} ki={p.ki} kd={p.kd}; giro kp={p.kp_yaw} ki={p.ki_yaw} '
-            f'kd={p.kd_yaw}. Duración aproximada {t:.0f} s. Espacio libre: {p.lado_m + 0.5:.1f} x {p.lado_m + 0.5:.1f} m '
+            f'kd={p.kd_yaw}, tolerancia {p.tol_yaw_deg}°, escala_giro={p.escala_giro} '
+            f'({90 * p.escala_giro:.1f}° de /odom por esquina). Duración aproximada {t:.0f} s. Espacio libre: {p.lado_m + 0.5:.1f} x {p.lado_m + 0.5:.1f} m '
             f'hacia adelante y a la {lado}.')
 
 
-# Robot simulado: unicycle con retardo de órdenes, zona muerta y /odom a 11 Hz (para --simular y las pruebas)
+# Robot simulado: unicycle con retardo de órdenes, zona muerta, /odom a 11 Hz y /odom que puede contar mal los giros
 class RobotSimulado:
     # Crea el robot en el origen
-    def __init__(self, retardo_s=0.3, zona_muerta_w=0.04, periodo_odom_s=1 / 11, sesgo_w=0.0):
+    # escala_odom_yaw: grados que cuenta /odom por grado real (1.0 = /odom perfecta; 0.99 = se queda 1 % corta)
+    def __init__(self, retardo_s=0.3, zona_muerta_w=0.04, periodo_odom_s=1 / 11, sesgo_w=0.0, escala_odom_yaw=1.0):
         self.x = self.y = self.yaw = 0.0
+        self.ox = self.oy = self.oyaw = 0.0  # pose que cree /odom
+        self.escala_odom_yaw = escala_odom_yaw
         self.v = self.w = 0.0
         self.cola, self.t, self.retardo_s = [], 0.0, retardo_s
         self.zona_muerta_w, self.sesgo_w = zona_muerta_w, sesgo_w
@@ -297,8 +317,12 @@ class RobotSimulado:
         self.yaw = envolver(self.yaw + w_real * dt)
         self.x += self.v * math.cos(self.yaw) * dt
         self.y += self.v * math.sin(self.yaw) * dt
+        w_odom = w_real * self.escala_odom_yaw
+        self.oyaw = envolver(self.oyaw + w_odom * dt)
+        self.ox += self.v * math.cos(self.oyaw) * dt
+        self.oy += self.v * math.sin(self.oyaw) * dt
         if self.t - self.t_odom >= self.periodo_odom_s:
-            self.t_odom, self.odom = self.t, (self.x, self.y, self.yaw, self.v, w_real)
+            self.t_odom, self.odom = self.t, (self.ox, self.oy, self.oyaw, self.v, w_odom)
         return self.odom
 
 
@@ -312,6 +336,15 @@ def simular(p, robot=None, dt=0.05, t_max=400.0):
     for _ in range(int(1.0 / dt)):  # deja que se asiente tras FIN
         odom = r.paso(0.0, 0.0, dt)
     return c, r
+
+
+# Cierre real del robot simulado (empieza en el origen): distancia y ángulo a donde termina el recorrido ideal
+def cierre_real(p, r):
+    x = y = 0.0
+    for i in range(p.lados):
+        x += p.lado_m * math.cos(i * p.sentido * math.pi / 2)
+        y += p.lado_m * math.sin(i * p.sentido * math.pi / 2)
+    return math.hypot(r.x - x, r.y - y), envolver(r.yaw - p.lados * p.sentido * math.pi / 2)
 
 
 # Nodo de ROS 2 que corre el cuadrado
@@ -404,7 +437,7 @@ def correr_ros(o, p):
         rclpy.spin_once(nodo, timeout_sec=0.05)
     cierre = c.cierre(*estado['odom'][:3]) if estado['odom'] else None
     if c.estado == 'FIN':
-        print(f'FIN en {c.t:.1f} s. Cierre según /odom: {cierre[0] * 100:.1f} cm y {math.degrees(cierre[1]):.1f}°.'
+        print(f'FIN en {c.t:.1f} s. Error al final según /odom: {cierre[0] * 100:.1f} cm y {math.degrees(cierre[1]):.1f}°.'
               + (f' ({c.giros_tarde} giro(s) aceptados tarde)' if c.giros_tarde else ''))
         print('Ahora MIDE con cinta la distancia de la cruz al centro del robot y el ángulo con el transportador.')
     else:
@@ -424,8 +457,8 @@ def main(argv=None):
         print('SOLO CÁLCULO. No se enviaron comandos ROS.')
         return 0
     if o.simular:
-        c, r = simular(p)
-        cierre = c.cierre(r.x, r.y, r.yaw)
+        c, r = simular(p, RobotSimulado(escala_odom_yaw=o.sim_escala_odom))
+        cierre = cierre_real(p, r)
         print(f'Simulado: {c.estado} en {c.t:.1f} s; cierre real {cierre[0] * 100:.1f} cm y {math.degrees(cierre[1]):.1f}°'
               + (f' ({c.motivo})' if c.motivo else ''))
         return 0 if c.estado == 'FIN' else 1

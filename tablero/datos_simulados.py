@@ -37,14 +37,20 @@ def crear_mundo(escenario: str, semilla: int, ruta_eventos: Optional[str] = None
     return m
 
 
-# Lo que lee el panel: métricas + los bloques que no salen de los eventos
+# Lo que lee el panel: el mismo paquete que arma el servidor (tablero/estado.py), con datos simulados
 def paquete(m: Mundo, evidencia: Optional[dict] = None) -> dict:
+    from tablero.estado import Tablero
     e = m.fsm.entorno
-    v, w = (m.vel[-1][1], m.vel[-1][2]) if m.vel else (None, None)
-    return {'fuente': 'simulado', 'generado': time.time(), 'metricas': calcular(m.fsm.eventos.eventos, m.cfg_mision, intervenciones=0),
-            'telemetria': {'v': v, 'w': w, 'bateria': None, 'latencia_ms': None, 'video': None},
-            'banderas': {'bandera': e.bandera, 'turno': e.autorizado, 'enlace': e.enlace, 'estaciones': dict(e.estaciones)},
-            'intervenciones': {'contador': 0, 'bitacora': []}, 'evidencia': evidencia}
+    t = Tablero(None, lambda: m.fsm.eventos.eventos, m.cfg_mision, reloj=lambda: 1.7e9 + m.t, fuente='simulado')
+    if m.vel:
+        t.movimiento(m.vel[-1][1], m.vel[-1][2])
+    t.entrada(turno=e.autorizado, bandera=e.bandera, enlace=e.enlace)
+    for n, s in e.estaciones.items():
+        t.entrada(estacion=(n, s))
+    d = t.paquete()
+    d['servidor'] = False  # archivo estático: los botones no mandan órdenes
+    d['evidencia'] = evidencia
+    return d
 
 
 # Informe del verificador con defectos sintéticos

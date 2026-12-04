@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 # 0 = todo bien; 1 = alguna carpeta falló
 rc=0
 # carpetas de pruebas
-for d in tests/roscar tests/integracion tests/geometria_dock tests/estacion tests/jetcobot tests/carrito tests/evidencia tests/comun tests/vision; do
+for d in tests/roscar tests/integracion tests/geometria_dock tests/estacion tests/jetcobot tests/carrito tests/tablero tests/evidencia tests/comun tests/vision; do
   [ -d "$d" ] || continue  # omite carpetas que no existen
   echo "=== $d"
   # corre las pruebas y muestra las últimas líneas

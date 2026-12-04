@@ -478,7 +478,8 @@ class TestDatosSimuladosYPanel(unittest.TestCase):
         datos, *_ = self.generar()
         self.assertTrue(all(datos['telemetria'][k] is None for k in ('bateria', 'latencia_ms', 'video')))
         self.assertIsNone(datos['evidencia'])
-        self.assertEqual(datos['intervenciones'], {'contador': 0, 'bitacora': []})
+        self.assertEqual(datos['intervenciones']['contador'], 0)  # nadie intervino
+        self.assertTrue(all(not x['cuenta'] and x['origen'] == 'auto' for x in datos['intervenciones']['bitacora']))
 
     # Verifica: evidencia simulada con defectos
     def test_evidencia_simulada_con_defectos(self):
